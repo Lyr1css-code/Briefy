@@ -34,18 +34,17 @@ class FileParser {
 
   /// Выбор файла пользователем.
   static Future<ParseResult?> pickAndParse() async {
-    final result = await FilePicker.platform.pickFiles(
+    final file = await FilePicker.pickFile(
       type: FileType.custom,
       allowedExtensions: allowedExtensions,
     );
-    if (result == null || result.files.isEmpty) return null;
-    final picked = result.files.first;
-    final ext = (picked.extension ??
-            (picked.name.contains('.')
-                ? picked.name.split('.').last
+    if (file == null) return null;
+    final ext = (file.extension ??
+            (file.name.contains('.')
+                ? file.name.split('.').last
                 : ''))
         .toLowerCase();
-    return parse(ext, picked);
+    return parse(ext, file);
   }
 
   static Future<ParseResult> parse(String ext, PlatformFile file) async {
@@ -64,9 +63,9 @@ class FileParser {
   }
 
   static Future<Uint8List> _bytes(PlatformFile file) async {
-    if (file.bytes != null) return file.bytes!;
+    // На Android path часто null (content:// URI) — читаем байты через плагин.
     if (file.path != null) return File(file.path!).readAsBytes();
-    throw StateError('Не удалось прочитать файл');
+    return file.readAsBytes();
   }
 
   static Future<ParseResult> _parseTxt(PlatformFile file) async {
