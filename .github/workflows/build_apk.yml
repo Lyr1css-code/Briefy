@@ -39,6 +39,7 @@ jobs:
             --dart-define=DEFAULT_PROVIDER=${{ secrets.DEFAULT_PROVIDER }} \
             --dart-define=DEFAULT_BASE_URL=${{ secrets.DEFAULT_BASE_URL }} \
             --dart-define=DEFAULT_MODEL=${{ secrets.DEFAULT_MODEL }} \
+            --dart-define=DEFAULT_PROXY_URL=${{ vars.DEFAULT_PROXY_URL }} \
             --dart-define=GITHUB_TOKEN=${{ secrets.GITHUB_PAT }}
 
       - name: Upload APK artifact

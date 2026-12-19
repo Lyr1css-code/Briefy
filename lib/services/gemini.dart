@@ -94,9 +94,15 @@ class GeminiService {
       throw _apiError(resp);
     }
 
+    return parseResponseBody(resp.body);
+  }
+
+  /// Разбирает JSON-тело ответа Gemini generateContent.
+  /// Используется и прямыми запросами, и через прокси-воркер.
+  static LectureResult parseResponseBody(String body) {
     String rawText;
     try {
-      final data = jsonDecode(resp.body) as Map<String, dynamic>;
+      final data = jsonDecode(body) as Map<String, dynamic>;
       final candidates = (data['candidates'] as List?) ?? const [];
       if (candidates.isEmpty) {
         throw GeminiException(

@@ -81,9 +81,15 @@ class OpenAiService {
       throw _apiError(resp);
     }
 
+    return parseResponseBody(resp.body);
+  }
+
+  /// Разбирает JSON-тело ответа chat/completions.
+  /// Используется и прямыми запросами, и через прокси-воркер.
+  static LectureResult parseResponseBody(String body) {
     String rawText;
     try {
-      final data = jsonDecode(resp.body) as Map<String, dynamic>;
+      final data = jsonDecode(body) as Map<String, dynamic>;
       final choices = (data['choices'] as List?) ?? const [];
       if (choices.isEmpty) {
         throw GeminiException('API не вернул ответ. Попробуйте ещё раз.');
