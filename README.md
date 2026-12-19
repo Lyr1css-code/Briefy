@@ -8,7 +8,7 @@ Android-приложение для студентов: загружаешь к�
 или вставляешь текст — ИИ выделяет главное, объясняет простым языком
 и в конце проверяет понимание тестом.
 
-[![Download APK](https://img.shields.io/badge/Скачать%20APK-latest-brightgreen?style=for-the-badge&logo=android)](https://github.com/Lyr1css-code/lecture-tutor/releases/latest/download/app-release.apk)
+[![Download APK](https://img.shields.io/badge/Скачать%20APK-latest-brightgreen?style=for-the-badge&logo=android)](https://github.com/Lyr1css-code/lecture-tutor/releases/latest)
 
 </div>
 
@@ -29,8 +29,9 @@ Android-приложение для студентов: загружаешь к�
 
 ## 📲 Как установить
 
-1. Скачай последний APK:
-   [app-release.apk](https://github.com/Lyr1css-code/lecture-tutor/releases/latest/download/app-release.apk)
+1. Скачай последний APK со страницы
+   [Releases](https://github.com/Lyr1css-code/lecture-tutor/releases/latest)
+   (файл вида `Briefy-vX.Y.Z.apk`).
 2. Разреши установку из неизвестных источников, если Android спросит.
 3. Готово — открой **Briefy** и загрузи первую лекцию.
 
