@@ -13,8 +13,8 @@ dependencies:
   http: ^1.2.1
   shared_preferences: ^2.2.3
   file_picker: ^8.0.6
-  pdfrx: ^1.0.0
-  archive: ^3.6.1
+  pdfrx: ^3.7.1
+  archive: ^4.7.1
   xml: ^6.5.0
 
 dev_dependencies:
