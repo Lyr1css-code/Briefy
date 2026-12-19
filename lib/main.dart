@@ -18,6 +18,7 @@ class BriefyApp extends StatefulWidget {
 
 class _BriefyAppState extends State<BriefyApp> {
   final _settingsStore = SettingsStore();
+  final _navKey = GlobalKey<NavigatorState>();
   late Future<AppSettings> _settingsFuture;
 
   @override
@@ -50,6 +51,7 @@ class _BriefyAppState extends State<BriefyApp> {
         };
         return MaterialApp(
           title: 'Briefy',
+          navigatorKey: _navKey,
           debugShowCheckedModeBanner: false,
           themeMode: themeMode,
           theme: _buildTheme(Brightness.light),
@@ -64,11 +66,21 @@ class _BriefyAppState extends State<BriefyApp> {
           home: HomeScreen(
             settings: settings,
             onOpenSettings: () async {
-              await Navigator.of(context).push(MaterialPageRoute(
-                  builder: (_) => SettingsScreen(
-                      settings: settings,
-                      onChanged: _reloadSettings)));
-              _reloadSettings();
+              try {
+                final nav = _navKey.currentState;
+                if (nav == null) return;
+                await nav.push(MaterialPageRoute(
+                    builder: (_) => SettingsScreen(
+                        settings: settings,
+                        onChanged: _reloadSettings)));
+                _reloadSettings();
+              } catch (e) {
+                final ctx = _navKey.currentContext;
+                if (ctx != null && ctx.mounted) {
+                  ScaffoldMessenger.of(ctx).showSnackBar(SnackBar(
+                      content: Text('Не удалось открыть настройки: $e')));
+                }
+              }
             },
           ),
         );
@@ -79,14 +91,14 @@ class _BriefyAppState extends State<BriefyApp> {
   ThemeData _buildTheme(Brightness brightness) {
     final isDark = brightness == Brightness.dark;
     final scheme = ColorScheme.fromSeed(
-      seedColor: const Color(0xFF5B7C99),
+      seedColor: const Color(0xFF6C5CE7),
       brightness: brightness,
     );
     return ThemeData(
       useMaterial3: true,
       colorScheme: scheme,
       scaffoldBackgroundColor:
-          isDark ? const Color(0xFF14181D) : const Color(0xFFF7F8FA),
+          isDark ? const Color(0xFF12141B) : const Color(0xFFF6F7FC),
       cardTheme: CardThemeData(
         elevation: 0,
         color: isDark ? const Color(0xFF1E242B) : Colors.white,
