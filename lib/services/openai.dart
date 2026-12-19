@@ -1,0 +1,151 @@
+import 'dart:async';
+import 'dart:convert';
+import 'dart:io';
+
+import 'package:http/http.dart' as http;
+
+import '../models.dart';
+import '../storage.dart';
+import 'file_parser.dart';
+import 'gemini.dart' show GeminiException;
+import 'prompt.dart';
+
+/// Разбор через OpenAI-совместимый API (OpenRouter, DeepSeek, Groq и т.п.).
+class OpenAiService {
+  static Future<LectureResult> analyze({
+    required String apiKey,
+    required String baseUrl,
+    required String model,
+    required String lectureText,
+    required String sourceName,
+    required int quizCount,
+    required ExplainStyle style,
+  }) async {
+    if (apiKey.isEmpty) {
+      throw GeminiException(
+          'Не задан API-ключ для выбранного провайдера. Откройте '
+          'настройки и введите ключ (или соберите приложение с '
+          '--dart-define=OPENAI_API_KEY=...).');
+    }
+    if (lectureText.trim().isEmpty) {
+      throw GeminiException('Текст лекции пуст — нечего разбирать.');
+    }
+
+    final base = baseUrl.trim().replaceAll(RegExp(r'/+$'), '');
+    final uri = Uri.parse('$base/chat/completions');
+    final prompt = buildLecturePrompt(
+      sourceName: sourceName,
+      lectureText: lectureText,
+      quizCount: quizCount,
+      style: style,
+    );
+
+    final body = jsonEncode({
+      'model': model,
+      'messages': [
+        {'role': 'user', 'content': prompt}
+      ],
+      'temperature': 0.7,
+      'response_format': {'type': 'json_object'},
+    });
+
+    http.Response resp;
+    try {
+      resp = await http
+          .post(
+            uri,
+            headers: {
+              'Content-Type': 'application/json',
+              'Authorization': 'Bearer $apiKey',
+            },
+            body: body,
+          )
+          .timeout(const Duration(seconds: 120));
+    } on SocketException {
+      throw GeminiException(
+          'Нет соединения с интернетом. Проверьте Wi-Fi/мобильную сеть '
+          'и попробуйте ещё раз.',
+          isNetwork: true);
+    } on TimeoutException {
+      throw GeminiException(
+          'Сервер не ответил за 120 секунд. Возможно, лекция слишком '
+          'большая — попробуйте файл покороче.',
+          isNetwork: true);
+    } catch (e) {
+      throw GeminiException(
+          'Ошибка сети: $e. Проверьте подключение и попробуйте ещё раз.',
+          isNetwork: true);
+    }
+
+    if (resp.statusCode != 200) {
+      throw _apiError(resp);
+    }
+
+    String rawText;
+    try {
+      final data = jsonDecode(resp.body) as Map<String, dynamic>;
+      final choices = (data['choices'] as List?) ?? const [];
+      if (choices.isEmpty) {
+        throw GeminiException('API не вернул ответ. Попробуйте ещё раз.');
+      }
+      final msg = (choices.first as Map)['message'] as Map?;
+      rawText = (msg?['content'] ?? '').toString();
+      if (rawText.trim().isEmpty) {
+        throw GeminiException('Пустой ответ от API.');
+      }
+    } catch (e) {
+      if (e is GeminiException) rethrow;
+      throw GeminiException('Не удалось разобрать ответ сервера: $e');
+    }
+
+    try {
+      final parsed = jsonDecode(cleanJsonResponse(rawText))
+          as Map<String, dynamic>;
+      final result = LectureResult.fromJson(parsed);
+      if (result.cards.isEmpty && result.quiz.isEmpty) {
+        throw GeminiException('Модель вернула пустой результат.');
+      }
+      return result;
+    } catch (e) {
+      if (e is GeminiException) rethrow;
+      throw GeminiException(
+          'Модель вернула ответ в неожиданном формате. Попробуйте ещё раз.');
+    }
+  }
+
+  static GeminiException _apiError(http.Response resp) {
+    String detail = '';
+    try {
+      final data = jsonDecode(resp.body) as Map<String, dynamic>;
+      final err = data['error'];
+      if (err is Map) {
+        detail = (err['message'] ?? '').toString();
+      } else if (err != null) {
+        detail = err.toString();
+      }
+    } catch (_) {}
+    switch (resp.statusCode) {
+      case 400:
+        return GeminiException(
+            'Ошибка запроса (400). Проверьте модель и Base URL. '
+            '${detail.isNotEmpty ? detail : ''}'.trim());
+      case 401:
+      case 403:
+        return GeminiException(
+            'Неверный или заблокированный API-ключ. Проверьте ключ в '
+            'настройках. ${detail.isNotEmpty ? detail : ''}'.trim());
+      case 404:
+        return GeminiException(
+            'Модель или эндпоинт не найдены. Проверьте Base URL и имя '
+            'модели в настройках.');
+      case 429:
+        return GeminiException(
+            'Превышен лимит запросов API. Подождите немного и попробуйте '
+            'снова.');
+      default:
+        return GeminiException(
+            'Ошибка API (${resp.statusCode}). '
+            '${detail.isNotEmpty ? detail : 'Попробуйте позже.'}');
+    }
+  }
+}

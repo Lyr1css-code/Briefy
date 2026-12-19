@@ -25,11 +25,15 @@ jobs:
       - name: Build APK
         run: |
           flutter build apk --release \
-            --dart-define=GEMINI_API_KEY=${{ secrets.GEMINI_API_KEY }}
+            --dart-define=GEMINI_API_KEY=${{ secrets.GEMINI_API_KEY }} \
+            --dart-define=OPENAI_API_KEY=${{ secrets.OPENAI_API_KEY }} \
+            --dart-define=DEFAULT_PROVIDER=${{ secrets.DEFAULT_PROVIDER }} \
+            --dart-define=DEFAULT_BASE_URL=${{ secrets.DEFAULT_BASE_URL }} \
+            --dart-define=DEFAULT_MODEL=${{ secrets.DEFAULT_MODEL }}
 
       - name: Upload APK artifact
         uses: actions/upload-artifact@v4
         with:
-          name: lecture-tutor-apk
+          name: briefy-apk
           path: build/app/outputs/flutter-apk/app-release.apk
           retention-days: 30

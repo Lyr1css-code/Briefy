@@ -6,17 +6,17 @@ import 'storage.dart';
 
 void main() {
   WidgetsFlutterBinding.ensureInitialized();
-  runApp(const LectureTutorApp());
+  runApp(const BriefyApp());
 }
 
-class LectureTutorApp extends StatefulWidget {
-  const LectureTutorApp({super.key});
+class BriefyApp extends StatefulWidget {
+  const BriefyApp({super.key});
 
   @override
-  State<LectureTutorApp> createState() => _LectureTutorAppState();
+  State<BriefyApp> createState() => _BriefyAppState();
 }
 
-class _LectureTutorAppState extends State<LectureTutorApp> {
+class _BriefyAppState extends State<BriefyApp> {
   final _settingsStore = SettingsStore();
   late Future<AppSettings> _settingsFuture;
 
@@ -37,15 +37,30 @@ class _LectureTutorAppState extends State<LectureTutorApp> {
     return FutureBuilder<AppSettings>(
       future: _settingsFuture,
       builder: (context, snap) {
-        final settings = snap.data ??
-            const AppSettings(
-                apiKey: '', model: SettingsStore.defaultModel, darkTheme: false);
+        final settings = snap.data ?? const AppSettings();
+        final themeMode = switch (settings.theme) {
+          ThemeChoice.system => ThemeMode.system,
+          ThemeChoice.light => ThemeMode.light,
+          ThemeChoice.dark => ThemeMode.dark,
+        };
+        final textScale = switch (settings.fontScale) {
+          FontScale.compact => 0.9,
+          FontScale.normal => 1.0,
+          FontScale.large => 1.15,
+        };
         return MaterialApp(
-          title: 'Lecture Tutor',
+          title: 'Briefy',
           debugShowCheckedModeBanner: false,
-          themeMode: settings.darkTheme ? ThemeMode.dark : ThemeMode.light,
+          themeMode: themeMode,
           theme: _buildTheme(Brightness.light),
           darkTheme: _buildTheme(Brightness.dark),
+          builder: (context, child) {
+            return MediaQuery(
+              data: MediaQuery.of(context)
+                  .copyWith(textScaler: TextScaler.linear(textScale)),
+              child: child ?? const SizedBox.shrink(),
+            );
+          },
           home: HomeScreen(
             settings: settings,
             onOpenSettings: () async {

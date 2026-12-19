@@ -4,55 +4,166 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import 'models.dart';
 
-/// Настройки приложения (API-ключ, модель, тема).
+/// Провайдер ИИ.
+enum AiProvider { gemini, openai }
+
+/// Стиль объяснения в промпте.
+enum ExplainStyle { simple, brief, exam }
+
+/// Масштаб шрифта карточек.
+enum FontScale { compact, normal, large }
+
+/// Режим темы.
+enum ThemeChoice { system, light, dark }
+
+/// Настройки приложения.
 class AppSettings {
-  final String apiKey; // пусто = использовать defaultApiKey из --dart-define
+  final AiProvider provider;
+  final String apiKey; // пусто = использовать встроенный ключ из --dart-define
+  final String baseUrl; // для OpenAI-совместимого провайдера
   final String model;
-  final bool darkTheme;
+  final ThemeChoice theme;
+  final ExplainStyle explainStyle;
+  final FontScale fontScale;
 
   const AppSettings({
-    required this.apiKey,
-    required this.model,
-    required this.darkTheme,
+    this.provider = AiProvider.gemini,
+    this.apiKey = '',
+    this.baseUrl = '',
+    this.model = '',
+    this.theme = ThemeChoice.system,
+    this.explainStyle = ExplainStyle.simple,
+    this.fontScale = FontScale.normal,
   });
 
-  AppSettings copyWith({String? apiKey, String? model, bool? darkTheme}) {
+  AppSettings copyWith({
+    AiProvider? provider,
+    String? apiKey,
+    String? baseUrl,
+    String? model,
+    ThemeChoice? theme,
+    ExplainStyle? explainStyle,
+    FontScale? fontScale,
+  }) {
     return AppSettings(
+      provider: provider ?? this.provider,
       apiKey: apiKey ?? this.apiKey,
+      baseUrl: baseUrl ?? this.baseUrl,
       model: model ?? this.model,
-      darkTheme: darkTheme ?? this.darkTheme,
+      theme: theme ?? this.theme,
+      explainStyle: explainStyle ?? this.explainStyle,
+      fontScale: fontScale ?? this.fontScale,
     );
   }
 }
 
 class SettingsStore {
-  static const _kApiKey = 'gemini_api_key';
-  static const _kModel = 'gemini_model';
-  static const _kDark = 'dark_theme';
-  static const defaultModel = 'gemini-2.5-flash';
+  static const _kProvider = 'ai_provider';
+  static const _kApiKey = 'ai_api_key';
+  static const _kBaseUrl = 'ai_base_url';
+  static const _kModel = 'ai_model';
+  static const _kTheme = 'theme_choice';
+  static const _kStyle = 'explain_style';
+  static const _kFontScale = 'font_scale';
 
-  /// Ключ по умолчанию, зашитый через --dart-define=GEMINI_API_KEY=...
-  static const defaultApiKey = String.fromEnvironment('GEMINI_API_KEY');
+  // --- Встроенные значения из --dart-define ---
+  static const geminiApiKey = String.fromEnvironment('GEMINI_API_KEY');
+  static const openAiApiKey = String.fromEnvironment('OPENAI_API_KEY');
+  static const envDefaultProvider =
+      String.fromEnvironment('DEFAULT_PROVIDER');
+  static const envBaseUrl = String.fromEnvironment('DEFAULT_BASE_URL');
+  static const envModel = String.fromEnvironment('DEFAULT_MODEL');
+
+  static const defaultGeminiModel = 'gemini-2.5-flash';
+  static const defaultOpenAiModel = 'deepseek/deepseek-chat-v3-0324:free';
+  static const defaultBaseUrl = 'https://openrouter.ai/api/v1';
+
+  static AiProvider defaultProvider() {
+    final p = envDefaultProvider.trim().toLowerCase();
+    if (p == 'openai' || p == 'openai_compatible') return AiProvider.openai;
+    return AiProvider.gemini;
+  }
+
+  /// Модель по умолчанию для провайдера.
+  static String defaultModelFor(AiProvider p) {
+    final env = envModel.trim();
+    if (env.isNotEmpty) return env;
+    return p == AiProvider.gemini ? defaultGeminiModel : defaultOpenAiModel;
+  }
+
+  /// Base URL по умолчанию для OpenAI-совместимого провайдера.
+  static String defaultBaseUrlFor() {
+    final env = envBaseUrl.trim();
+    return env.isNotEmpty ? env : defaultBaseUrl;
+  }
 
   Future<AppSettings> load() async {
     final prefs = await SharedPreferences.getInstance();
+    final providerRaw = prefs.getString(_kProvider);
+    final provider = providerRaw == null
+        ? defaultProvider()
+        : (providerRaw == 'openai' ? AiProvider.openai : AiProvider.gemini);
     return AppSettings(
+      provider: provider,
       apiKey: prefs.getString(_kApiKey) ?? '',
-      model: prefs.getString(_kModel) ?? defaultModel,
-      darkTheme: prefs.getBool(_kDark) ?? false,
+      baseUrl: prefs.getString(_kBaseUrl) ?? '',
+      model: prefs.getString(_kModel) ?? '',
+      theme: ThemeChoice.values[prefs.getInt(_kTheme) ?? 0],
+      explainStyle:
+          ExplainStyle.values[prefs.getInt(_kStyle) ?? 0],
+      fontScale:
+          FontScale.values[prefs.getInt(_kFontScale) ?? 1],
     );
   }
 
   Future<void> save(AppSettings s) async {
     final prefs = await SharedPreferences.getInstance();
+    await prefs.setString(
+        _kProvider, s.provider == AiProvider.gemini ? 'gemini' : 'openai');
     await prefs.setString(_kApiKey, s.apiKey);
+    await prefs.setString(_kBaseUrl, s.baseUrl);
     await prefs.setString(_kModel, s.model);
-    await prefs.setBool(_kDark, s.darkTheme);
+    await prefs.setInt(_kTheme, s.theme.index);
+    await prefs.setInt(_kStyle, s.explainStyle.index);
+    await prefs.setInt(_kFontScale, s.fontScale.index);
   }
 
-  /// Итоговый ключ: пользовательский, иначе из dart-define.
-  static String effectiveKey(AppSettings s) =>
-      s.apiKey.trim().isNotEmpty ? s.apiKey.trim() : defaultApiKey;
+  /// Итоговый API-ключ: пользовательский, иначе встроенный для провайдера.
+  static String effectiveKey(AppSettings s) {
+    final user = s.apiKey.trim();
+    if (user.isNotEmpty) return user;
+    return s.provider == AiProvider.gemini ? geminiApiKey : openAiApiKey;
+  }
+
+  /// Используется ли встроенный ключ (поле пользователя пустое).
+  static bool usesBuiltInKey(AppSettings s) => s.apiKey.trim().isEmpty;
+
+  /// Статус ключа для UI.
+  static String keyStatus(AppSettings s) {
+    if (s.apiKey.trim().isNotEmpty) return 'Используется ваш ключ';
+    final builtIn =
+        s.provider == AiProvider.gemini ? geminiApiKey : openAiApiKey;
+    return builtIn.isNotEmpty
+        ? 'Используется встроенный ключ'
+        : 'Ключ не задан';
+  }
+
+  /// Итоговый base URL.
+  static String effectiveBaseUrl(AppSettings s) {
+    final user = s.baseUrl.trim();
+    if (user.isNotEmpty) return user;
+    return defaultBaseUrlFor();
+  }
+
+  /// Итоговое имя модели.
+  static String effectiveModel(AppSettings s) {
+    final user = s.model.trim();
+    return user.isNotEmpty ? user : defaultModelFor(s.provider);
+  }
+
+  /// Встроенный ключ для текущего провайдера (для кнопки «сбросить»).
+  static String builtInKeyFor(AiProvider p) =>
+      p == AiProvider.gemini ? geminiApiKey : openAiApiKey;
 }
 
 /// Локальная история лекций (shared_preferences, JSON).
@@ -104,5 +215,10 @@ class HistoryStore {
     final items = await loadAll();
     items.removeWhere((e) => e.id == id);
     await _saveAll(items);
+  }
+
+  Future<void> clearAll() async {
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.remove(_kHistory);
   }
 }
