@@ -31,7 +31,15 @@ jobs:
           echo "version=$VERSION" >> "$GITHUB_OUTPUT"
           echo "tag=v$VERSION" >> "$GITHUB_OUTPUT"
 
+      - name: Decode upload keystore
+        run: echo "${{ secrets.ANDROID_KEYSTORE_BASE64 }}" | base64 -d > android/app/upload-keystore.jks
+
       - name: Build APK
+        env:
+          KEYSTORE_FILE: ${{ github.workspace }}/android/app/upload-keystore.jks
+          KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+          KEY_ALIAS: upload
         run: |
           flutter build apk --release \
             --dart-define=GEMINI_API_KEY=${{ secrets.GEMINI_API_KEY }} \
@@ -42,11 +50,16 @@ jobs:
             --dart-define=DEFAULT_PROXY_URL=${{ vars.DEFAULT_PROXY_URL }} \
             --dart-define=GITHUB_TOKEN=${{ secrets.GITHUB_PAT }}
 
+      - name: Rename APK
+        run: |
+          cp build/app/outputs/flutter-apk/app-release.apk \
+            "build/app/outputs/flutter-apk/Briefy-v${{ steps.version.outputs.version }}.apk"
+
       - name: Upload APK artifact
         uses: actions/upload-artifact@v4
         with:
           name: briefy-apk
-          path: build/app/outputs/flutter-apk/app-release.apk
+          path: build/app/outputs/flutter-apk/Briefy-v${{ steps.version.outputs.version }}.apk
           retention-days: 30
 
       - name: Create GitHub Release
@@ -54,5 +67,5 @@ jobs:
         with:
           tag_name: ${{ steps.version.outputs.tag }}
           name: Briefy ${{ steps.version.outputs.tag }}
-          files: build/app/outputs/flutter-apk/app-release.apk
+          files: build/app/outputs/flutter-apk/Briefy-v${{ steps.version.outputs.version }}.apk
           generate_release_notes: true

@@ -49,3 +49,8 @@ app.*.map.json
 
 # Node (wrangler)
 node_modules/
+
+# Signing keys — never commit
+*.jks
+*.keystore
+key.properties
