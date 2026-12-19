@@ -94,19 +94,11 @@ class FileParser {
   }
 
   static Future<ParseResult> _parsePdf(PlatformFile file) async {
-    String? path = file.path;
-    // pdfrx требует файл на диске.
-    String? tempPath;
-    if (path == null) {
-      final bytes = await _bytes(file);
-      final tmp = File(
-          '${Directory.systemTemp.path}/lecture_${DateTime.now().millisecondsSinceEpoch}.pdf');
-      await tmp.writeAsBytes(bytes, flush: true);
-      tempPath = tmp.path;
-      path = tempPath;
-    }
     try {
-      final doc = await PdfDocument.openFile(path);
+      // Открываем из байтов — на Android file.path часто null (content://).
+      final bytes = await _bytes(file);
+      final doc = await PdfDocument.openData(bytes,
+          sourceName: file.name);
       try {
         final buffer = StringBuffer();
         for (var i = 0; i < doc.pages.length; i++) {
@@ -123,12 +115,6 @@ class FileParser {
       return const ParseResult.error(ParseErrorKind.noTextLayer,
           'Не удалось извлечь текст из PDF. Возможно, это скан без '
               'текстового слоя — распознавание OCR не поддерживается.');
-    } finally {
-      if (tempPath != null) {
-        try {
-          await File(tempPath).delete();
-        } catch (_) {}
-      }
     }
   }
 
