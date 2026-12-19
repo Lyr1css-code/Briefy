@@ -103,7 +103,7 @@ class FileParser {
         for (var i = 0; i < doc.pages.length; i++) {
           final page = doc.pages[i];
           final text = await page.loadText();
-          buffer.write(text.fullText);
+          buffer.write(text?.fullText ?? '');
           buffer.writeln();
         }
         return _finish(buffer.toString().trim(), file.name);
