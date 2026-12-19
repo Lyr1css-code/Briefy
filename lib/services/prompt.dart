@@ -20,10 +20,10 @@ String _styleInstruction(ExplainStyle style) {
 
 /// Ориентировочное число карточек по объёму текста.
 int targetCardCount(int textLength) {
-  if (textLength < 8000) return 5;
-  if (textLength < 20000) return 7;
-  if (textLength < 45000) return 9;
-  return 12;
+  if (textLength < 8000) return 8;
+  if (textLength < 20000) return 12;
+  if (textLength < 45000) return 16;
+  return 20;
 }
 
 /// Общий промпт для обоих провайдеров.
