@@ -24,8 +24,23 @@
 
 Workflow `.github/workflows/build_apk.yml` на каждый push в `main`
 (и вручную через `workflow_dispatch`) выполняет `flutter pub get`,
-`flutter analyze`, собирает release-APK и выкладывает его как Artifact
-`lecture-tutor-apk`.
+`flutter analyze`, собирает release-APK, выкладывает его как Artifact
+`briefy-apk` и создаёт/обновляет GitHub Release с тегом `v<версия>`
+(версия берётся из `pubspec.yaml`, `.apk` прикрепляется без zip-архива).
+
+### Обновления внутри приложения
+
+Приложение проверяет `releases/latest` при запуске и по кнопке
+«Проверить обновления» в настройках, скачивает APK и открывает
+системный установщик.
+
+- Репозиторий публичный → токен не нужен.
+- Если репозиторий приватный — добавьте секрет `GITHUB_PAT`
+  (Personal Access Token с `repo` scope): он передаётся в сборку
+  через `--dart-define=GITHUB_TOKEN`.
+- При смене версии увеличивайте `version` в `pubspec.yaml`
+  (например `1.0.0+1` → `1.0.1+2`) — тогда соберётся новый релиз
+  и приложение предложит обновление.
 
 Локальная сборка:
 

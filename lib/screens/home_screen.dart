@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../models.dart';
+import '../services/update_flow.dart';
 import '../storage.dart';
 import 'cards_screen.dart';
 import 'quiz_screen.dart';
@@ -25,6 +26,10 @@ class _HomeScreenState extends State<HomeScreen> {
   void initState() {
     super.initState();
     _reload();
+    // Тихая проверка обновлений при запуске.
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) runUpdateCheck(context, silent: true);
+    });
   }
 
   void _reload() {

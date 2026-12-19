@@ -16,6 +16,8 @@ dependencies:
   pdfrx: ^3.7.1
   archive: ^4.7.1
   xml: ^6.5.0
+  package_info_plus: ^10.2.2
+  open_filex: ^4.7.0
 
 dev_dependencies:
   flutter_test:
