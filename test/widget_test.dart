@@ -5,7 +5,7 @@ import 'package:lecture_tutor/main.dart';
 
 void main() {
   testWidgets('App builds smoke test', (WidgetTester tester) async {
-    await tester.pumpWidget(const LectureTutorApp());
+    await tester.pumpWidget(const BriefyApp());
     await tester.pump();
     expect(find.byType(MaterialApp), findsOneWidget);
   });

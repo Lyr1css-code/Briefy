@@ -15,17 +15,20 @@ enum ParseErrorKind { empty, noTextLayer, tooLong, unsupported }
 class ParseResult {
   final String? text;
   final String? fileName;
+  final int? fileSize;
   final ParseErrorKind? error;
   final String? errorMessage;
   final bool truncated;
 
-  const ParseResult.ok(this.text, {this.fileName, this.truncated = false})
+  const ParseResult.ok(this.text,
+      {this.fileName, this.fileSize, this.truncated = false})
       : error = null,
         errorMessage = null;
 
   const ParseResult.error(this.error, this.errorMessage)
       : text = null,
         fileName = null,
+        fileSize = null,
         truncated = false;
 }
 
@@ -44,7 +47,14 @@ class FileParser {
                 ? file.name.split('.').last
                 : ''))
         .toLowerCase();
-    return parse(ext, file);
+    final res = await parse(ext, file);
+    if (res.text != null) {
+      return ParseResult.ok(res.text!,
+          fileName: res.fileName,
+          fileSize: await file.length(),
+          truncated: res.truncated);
+    }
+    return res;
   }
 
   static Future<ParseResult> parse(String ext, PlatformFile file) async {
