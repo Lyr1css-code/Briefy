@@ -1,5 +1,7 @@
 import 'package:material_ui/material_ui.dart';
+import 'package:package_info_plus/package_info_plus.dart';
 
+import '../services/update_flow.dart';
 import '../storage.dart';
 
 class SettingsScreen extends StatefulWidget {
@@ -20,6 +22,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
   late final TextEditingController _baseUrlController;
   late bool _obscureKey;
   bool _saving = false;
+  late final Future<PackageInfo> _pkgInfo;
 
   late AppSettings _s;
 
@@ -27,6 +30,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
   void initState() {
     super.initState();
     _s = widget.settings;
+    _pkgInfo = PackageInfo.fromPlatform();
     _keyController = TextEditingController(text: _s.apiKey);
     _modelController = TextEditingController(text: _s.model);
     _baseUrlController = TextEditingController(text: _s.baseUrl);
@@ -385,12 +389,40 @@ class _SettingsScreenState extends State<SettingsScreen> {
               onTap: _confirmClearHistory,
             ),
           ),
-          const SizedBox(height: 16),
-          Center(
-            child: Text('Briefy · Lecture Tutor',
-                style: theme.textTheme.bodySmall
-                    ?.copyWith(color: theme.hintColor)),
+          const SizedBox(height: 24),
+
+          // ---------- О приложении ----------
+          const _SectionTitle('О приложении'),
+          const SizedBox(height: 8),
+          Card(
+            child: Column(
+              children: [
+                FutureBuilder<PackageInfo>(
+                  future: _pkgInfo,
+                  builder: (context, snap) {
+                    final v = snap.hasData
+                        ? '${snap.data!.version} (${snap.data!.buildNumber})'
+                        : '…';
+                    return ListTile(
+                      leading: const Icon(Icons.info_outline),
+                      title: const Text('Briefy'),
+                      subtitle: Text('Версия $v'),
+                    );
+                  },
+                ),
+                const Divider(height: 1),
+                ListTile(
+                  leading: const Icon(Icons.system_update_alt),
+                  title: const Text('Проверить обновления'),
+                  subtitle: const Text(
+                      'Скачивание и установка нового APK'),
+                  trailing: const Icon(Icons.chevron_right),
+                  onTap: () => runUpdateCheck(context),
+                ),
+              ],
+            ),
           ),
+          const SizedBox(height: 16),
         ],
       ),
     );

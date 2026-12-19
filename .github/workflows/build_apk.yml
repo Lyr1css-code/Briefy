@@ -22,6 +22,13 @@ jobs:
       - name: Analyze
         run: flutter analyze
 
+      - name: Read app version
+        id: version
+        run: |
+          VERSION=$(grep '^version:' pubspec.yaml | awk '{print $2}' | cut -d+ -f1)
+          echo "version=$VERSION" >> "$GITHUB_OUTPUT"
+          echo "tag=v$VERSION" >> "$GITHUB_OUTPUT"
+
       - name: Build APK
         run: |
           flutter build apk --release \
@@ -29,7 +36,8 @@ jobs:
             --dart-define=OPENAI_API_KEY=${{ secrets.OPENAI_API_KEY }} \
             --dart-define=DEFAULT_PROVIDER=${{ secrets.DEFAULT_PROVIDER }} \
             --dart-define=DEFAULT_BASE_URL=${{ secrets.DEFAULT_BASE_URL }} \
-            --dart-define=DEFAULT_MODEL=${{ secrets.DEFAULT_MODEL }}
+            --dart-define=DEFAULT_MODEL=${{ secrets.DEFAULT_MODEL }} \
+            --dart-define=GITHUB_TOKEN=${{ secrets.GITHUB_PAT }}
 
       - name: Upload APK artifact
         uses: actions/upload-artifact@v4
@@ -37,3 +45,11 @@ jobs:
           name: briefy-apk
           path: build/app/outputs/flutter-apk/app-release.apk
           retention-days: 30
+
+      - name: Create GitHub Release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: ${{ steps.version.outputs.tag }}
+          name: Briefy ${{ steps.version.outputs.tag }}
+          files: build/app/outputs/flutter-apk/app-release.apk
+          generate_release_notes: true
