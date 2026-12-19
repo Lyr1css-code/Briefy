@@ -1,0 +1,130 @@
+/// Карточка теории.
+class SummaryCard {
+  final String topic;
+  final String explanation;
+  final String takeaway;
+
+  const SummaryCard({
+    required this.topic,
+    required this.explanation,
+    required this.takeaway,
+  });
+
+  factory SummaryCard.fromJson(Map<String, dynamic> json) => SummaryCard(
+        topic: (json['topic'] ?? '').toString(),
+        explanation: (json['explanation'] ?? '').toString(),
+        takeaway: (json['takeaway'] ?? '').toString(),
+      );
+
+  Map<String, dynamic> toJson() =>
+      {'topic': topic, 'explanation': explanation, 'takeaway': takeaway};
+}
+
+/// Вопрос теста.
+class QuizQuestion {
+  final String question;
+  final List<String> options;
+  final int correctIndex;
+  final String explanation;
+
+  const QuizQuestion({
+    required this.question,
+    required this.options,
+    required this.correctIndex,
+    required this.explanation,
+  });
+
+  factory QuizQuestion.fromJson(Map<String, dynamic> json) {
+    final rawOptions = (json['options'] as List?) ?? const [];
+    final options = rawOptions.map((e) => e.toString()).toList();
+    var correct = (json['correct_index'] as num?)?.toInt() ?? 0;
+    if (options.isEmpty) correct = 0;
+    if (correct < 0 || correct >= options.length) correct = 0;
+    return QuizQuestion(
+      question: (json['question'] ?? '').toString(),
+      options: options,
+      correctIndex: correct,
+      explanation: (json['explanation'] ?? '').toString(),
+    );
+  }
+
+  Map<String, dynamic> toJson() => {
+        'question': question,
+        'options': options,
+        'correct_index': correctIndex,
+        'explanation': explanation,
+      };
+}
+
+/// Полный результат разбора лекции.
+class LectureResult {
+  final String title;
+  final List<SummaryCard> cards;
+  final List<QuizQuestion> quiz;
+
+  const LectureResult({
+    required this.title,
+    required this.cards,
+    required this.quiz,
+  });
+
+  factory LectureResult.fromJson(Map<String, dynamic> json) {
+    final cards = ((json['summary_cards'] as List?) ?? const [])
+        .whereType<Map<String, dynamic>>()
+        .map(SummaryCard.fromJson)
+        .toList();
+    final quiz = ((json['quiz'] as List?) ?? const [])
+        .whereType<Map<String, dynamic>>()
+        .map(QuizQuestion.fromJson)
+        .toList();
+    return LectureResult(
+      title: (json['title'] ?? 'Лекция').toString(),
+      cards: cards,
+      quiz: quiz,
+    );
+  }
+
+  Map<String, dynamic> toJson() => {
+        'title': title,
+        'summary_cards': cards.map((c) => c.toJson()).toList(),
+        'quiz': quiz.map((q) => q.toJson()).toList(),
+      };
+}
+
+/// Сохранённая в истории лекция.
+class SavedLecture {
+  final String id;
+  final String title;
+  final DateTime createdAt;
+  final LectureResult result;
+  int? lastScorePercent;
+
+  SavedLecture({
+    required this.id,
+    required this.title,
+    required this.createdAt,
+    required this.result,
+    this.lastScorePercent,
+  });
+
+  Map<String, dynamic> toJson() => {
+        'id': id,
+        'title': title,
+        'created_at': createdAt.toIso8601String(),
+        'result': result.toJson(),
+        'last_score_percent': lastScorePercent,
+      };
+
+  factory SavedLecture.fromJson(Map<String, dynamic> json) {
+    return SavedLecture(
+      id: (json['id'] ?? '').toString(),
+      title: (json['title'] ?? 'Лекция').toString(),
+      createdAt:
+          DateTime.tryParse((json['created_at'] ?? '').toString()) ??
+              DateTime.now(),
+      result: LectureResult.fromJson(
+          (json['result'] as Map<String, dynamic>?) ?? const {}),
+      lastScorePercent: (json['last_score_percent'] as num?)?.toInt(),
+    );
+  }
+}

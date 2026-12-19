@@ -1,0 +1,26 @@
+name: lecture_tutor
+description: Разбирает лекции в карточки теории и интерактивный тест через Gemini API.
+publish_to: 'none'
+version: 1.0.0+1
+
+environment:
+  sdk: '>=3.4.0 <4.0.0'
+
+dependencies:
+  flutter:
+    sdk: flutter
+  material_ui: ^1.13.0
+  http: ^1.2.1
+  shared_preferences: ^2.2.3
+  file_picker: ^8.0.6
+  pdfrx: ^1.0.0
+  archive: ^3.6.1
+  xml: ^6.5.0
+
+dev_dependencies:
+  flutter_test:
+    sdk: flutter
+  flutter_lints: ^4.0.0
+
+flutter:
+  uses-material-design: true
