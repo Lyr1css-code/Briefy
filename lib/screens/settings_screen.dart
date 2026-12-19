@@ -198,6 +198,15 @@ class _SettingsScreenState extends State<SettingsScreen> {
                       ),
                     ],
                   ),
+                  if (SettingsStore.useProxy(_s))
+                    Padding(
+                      padding: const EdgeInsets.only(top: 6),
+                      child: Text(
+                        'Прокси: ${SettingsStore.proxyUrl}',
+                        style: theme.textTheme.bodySmall
+                            ?.copyWith(color: theme.hintColor),
+                      ),
+                    ),
                   if (SettingsStore.builtInKeyFor(_s.provider)
                       .isNotEmpty) ...[
                     const SizedBox(height: 8),

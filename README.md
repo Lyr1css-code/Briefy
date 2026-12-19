@@ -1,74 +1,69 @@
-# Briefy
+<div align="center">
 
-Мобильное Android-приложение для студентов на Flutter (бывш. Lecture Tutor). Загружаете лекцию
-(`.txt`, `.pdf`, `.docx`) или вставляете текст вручную — приложение через
-бесплатный Gemini API разбирает материал в понятные карточки теории и в конце
-предлагает интерактивный тест с разбором ошибок.
+# 📚 Briefy
 
-## Возможности
+**Разбирай лекции в карточки теории и интерактивные тесты — прямо с телефона.**
 
-- Парсинг `.txt` (UTF-8), `.pdf` (извлечение текстового слоя), `.docx`
-  (`word/document.xml` через archive+xml — без тяжёлых зависимостей).
-- Проверка сканов PDF без текстового слоя и защита от пустых запросов в API.
-- Структурированный JSON-ответ Gemini (`responseMimeType: application/json`).
-- Свайпаемые карточки теории с прогресс-баром, тест по одному вопросу,
-  экран результата со списком ошибок.
-- Светлая/тёмная тема, выбор модели, локальная история лекций.
-- API-ключ можно задать в приложении (настройки) или встроить в сборку
-  через `--dart-define`.
+Android-приложение для студентов: загружаешь конспект (`.txt`, `.pdf`, `.docx`)
+или вставляешь текст — ИИ выделяет главное, объясняет простым языком
+и в конце проверяет понимание тестом.
 
-## Сборка APK
+[![Download APK](https://img.shields.io/badge/Скачать%20APK-latest-brightgreen?style=for-the-badge&logo=android)](https://github.com/Lyr1css-code/lecture-tutor/releases/latest/download/app-release.apk)
 
-Перед первым запуском workflow добавьте секрет `GEMINI_API_KEY`:
-**Settings → Secrets and variables → Actions → New repository secret**.
+</div>
 
-Workflow `.github/workflows/build_apk.yml` на каждый push в `main`
-(и вручную через `workflow_dispatch`) выполняет `flutter pub get`,
-`flutter analyze`, собирает release-APK, выкладывает его как Artifact
-`briefy-apk` и создаёт/обновляет GitHub Release с тегом `v<версия>`
-(версия берётся из `pubspec.yaml`, `.apk` прикрепляется без zip-архива).
+---
 
-### Обновления внутри приложения
+## ✨ Возможности
 
-Приложение проверяет `releases/latest` при запуске и по кнопке
-«Проверить обновления» в настройках, скачивает APK и открывает
-системный установщик.
+- 📝 **Любой формат** — `.txt`, `.pdf`, `.docx` или просто вставленный текст
+- 🧠 **Умный разбор** — ИИ выделяет самую важную теорию без воды
+- 🎴 **Карточки для изучения** — свайпаешь, читаешь, запоминаешь главное
+- ✅ **Интерактивный тест** — вопросы с мгновенной проверкой и пояснениями
+- 📊 **Трекер прогресса** — история лекций, баллы, список ошибок для повторения
+- 🌙 **Светлая и тёмная тема**, настройка размера шрифта
+- 🤖 **Два провайдера ИИ** — **Gemini** и любой **OpenAI-совместимый API**
+  (OpenRouter, DeepSeek, Groq и др.)
+- ☁️ **Обновления внутри приложения** — проверка и установка новых версий
+  прямо из GitHub Releases
 
-- Репозиторий публичный → токен не нужен.
-- Если репозиторий приватный — добавьте секрет `GITHUB_PAT`
-  (Personal Access Token с `repo` scope): он передаётся в сборку
-  через `--dart-define=GITHUB_TOKEN`.
-- При смене версии увеличивайте `version` в `pubspec.yaml`
-  (например `1.0.0+1` → `1.0.1+2`) — тогда соберётся новый релиз
-  и приложение предложит обновление.
+## 📲 Как установить
 
-Локальная сборка:
+1. Скачай последний APK:
+   [app-release.apk](https://github.com/Lyr1css-code/lecture-tutor/releases/latest/download/app-release.apk)
+2. Разреши установку из неизвестных источников, если Android спросит.
+3. Готово — открой **Briefy** и загрузи первую лекцию.
+
+> Новые версии приложение находит и предлагает установить само
+> (Настройки → О приложении → Проверить обновления).
+
+## 🔑 Свои API-ключи (опционально)
+
+Приложение работает «из коробки» через встроенный прокси-сервер.
+Если хочешь использовать **свои** ключи — это настраивается в приложении:
+
+**Настройки → API Key:**
+
+- **Gemini** — бесплатный ключ на [aistudio.google.com](https://aistudio.google.com)
+- **OpenRouter / DeepSeek / Groq** — ключ от выбранного сервиса + Base URL
+
+Свой ключ всегда имеет приоритет над встроенным сервером.
+
+## 🛠 Для разработчиков
+
+- **Стек:** Flutter (Dart), Material 3, без бэкенда — всё на устройстве
+- **Сборка:** GitHub Actions собирает release-APK и публикует релиз
+  на каждый push в `main` (версия из `pubspec.yaml`)
+- **Прокси-воркер:** `worker/` — Cloudflare Worker, подставляющий
+  серверные ключи (`wrangler deploy`, см. `worker/README.md`)
 
 ```bash
 flutter pub get
-flutter run                                  # debug
+flutter run
 flutter build apk --release \
-  --dart-define=GEMINI_API_KEY=ВАШ_КЛЮЧ       # release
+  --dart-define=DEFAULT_PROXY_URL=https://твой-воркер.workers.dev
 ```
 
-Если ключ не передан при сборке — введите его на экране «Настройки»
-в приложении (сохраняется локально).
+## 📄 Лицензия
 
-## Структура
-
-```
-lib/
-  main.dart                  — тема, навигация, MaterialApp
-  models.dart                — SummaryCard, QuizQuestion, LectureResult, SavedLecture
-  storage.dart               — настройки и история (shared_preferences)
-  services/
-    file_parser.dart         — txt/pdf/docx, лимит длины, очистка JSON
-    gemini.dart              — REST generateContent, промпт, обработка ошибок
-  screens/
-    home_screen.dart         — история лекций
-    upload_screen.dart       — загрузка файла/текста, выбор числа вопросов
-    cards_screen.dart        — свайпаемые карточки теории
-    quiz_screen.dart         — тест с мгновенной подсветкой
-    result_screen.dart       — итог, ошибки, повтор
-    settings_screen.dart     — API key, модель, тема
-```
+MIT

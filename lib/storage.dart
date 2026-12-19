@@ -73,6 +73,7 @@ class SettingsStore {
       String.fromEnvironment('DEFAULT_PROVIDER');
   static const envBaseUrl = String.fromEnvironment('DEFAULT_BASE_URL');
   static const envModel = String.fromEnvironment('DEFAULT_MODEL');
+  static const proxyUrl = String.fromEnvironment('DEFAULT_PROXY_URL');
 
   static const defaultGeminiModel = 'gemini-2.5-flash';
   static const defaultOpenAiModel = 'deepseek/deepseek-chat-v3-0324:free';
@@ -138,9 +139,14 @@ class SettingsStore {
   /// Используется ли встроенный ключ (поле пользователя пустое).
   static bool usesBuiltInKey(AppSettings s) => s.apiKey.trim().isEmpty;
 
-  /// Статус ключа для UI.
+  /// Идёт ли запрос через прокси-воркер: нет своего ключа и задан proxy URL.
+  static bool useProxy(AppSettings s) =>
+      s.apiKey.trim().isEmpty && proxyUrl.trim().isNotEmpty;
+
+  /// Статус источника API для UI.
   static String keyStatus(AppSettings s) {
     if (s.apiKey.trim().isNotEmpty) return 'Используется ваш ключ';
+    if (useProxy(s)) return 'Используется встроенный сервер';
     final builtIn =
         s.provider == AiProvider.gemini ? geminiApiKey : openAiApiKey;
     return builtIn.isNotEmpty
