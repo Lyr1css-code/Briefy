@@ -1,6 +1,5 @@
 import 'dart:async';
 import 'dart:convert';
-import 'dart:io';
 
 import 'package:http/http.dart' as http;
 
@@ -8,6 +7,7 @@ import '../models.dart';
 import '../storage.dart';
 import 'file_parser.dart';
 import 'gemini.dart' show GeminiException;
+import 'net_errors.dart';
 import 'prompt.dart';
 
 /// Разбор через OpenAI-совместимый API (OpenRouter, DeepSeek, Groq и т.п.).
@@ -61,17 +61,18 @@ class OpenAiService {
             body: body,
           )
           .timeout(const Duration(seconds: 120));
-    } on SocketException {
-      throw GeminiException(
-          'Нет соединения с интернетом. Проверьте Wi-Fi/мобильную сеть '
-          'и попробуйте ещё раз.',
-          isNetwork: true);
     } on TimeoutException {
       throw GeminiException(
           'Сервер не ответил за 120 секунд. Возможно, лекция слишком '
           'большая — попробуйте файл покороче.',
           isNetwork: true);
     } catch (e) {
+      if (isSocketError(e)) {
+        throw GeminiException(
+            'Нет соединения с интернетом. Проверьте Wi-Fi/мобильную сеть '
+            'и попробуйте ещё раз.',
+            isNetwork: true);
+      }
       throw GeminiException(
           'Ошибка сети: $e. Проверьте подключение и попробуйте ещё раз.',
           isNetwork: true);

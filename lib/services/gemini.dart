@@ -1,12 +1,12 @@
 import 'dart:async';
 import 'dart:convert';
-import 'dart:io';
 
 import 'package:http/http.dart' as http;
 
 import '../models.dart';
 import '../storage.dart';
 import 'file_parser.dart';
+import 'net_errors.dart';
 import 'prompt.dart';
 
 class GeminiException implements Exception {
@@ -69,11 +69,6 @@ class GeminiService {
             body: body,
           )
           .timeout(const Duration(seconds: 120));
-    } on SocketException {
-      throw GeminiException(
-          'Нет соединения с интернетом. Проверьте Wi-Fi/мобильную сеть '
-          'и попробуйте ещё раз.',
-          isNetwork: true);
     } on TimeoutException {
       throw GeminiException(
           'Сервер не ответил за 120 секунд. Возможно, лекция слишком '
@@ -85,6 +80,12 @@ class GeminiService {
           'попробуйте ещё раз.',
           isNetwork: true);
     } catch (e) {
+      if (isSocketError(e)) {
+        throw GeminiException(
+            'Нет соединения с интернетом. Проверьте Wi-Fi/мобильную сеть '
+            'и попробуйте ещё раз.',
+            isNetwork: true);
+      }
       throw GeminiException(
           'Не удалось выполнить запрос: $e',
           isNetwork: true);

@@ -27,22 +27,31 @@ class ResultScreen extends StatelessWidget {
         wrong.add(i);
       }
     }
-    final percent =
-        quiz.isEmpty ? 0 : (correct * 100 / quiz.length).round();
+    final percent = quiz.isEmpty ? 0 : (correct * 100 / quiz.length).round();
     final theme = Theme.of(context);
 
     final verdict = percent >= 80
-        ? ('Отлично! Материал усвоен', Icons.emoji_events_outlined,
-            Colors.green.shade600)
+        ? (
+            'Отлично! Материал усвоен',
+            Icons.emoji_events_outlined,
+            Colors.green.shade600
+          )
         : percent >= 50
-            ? ('Неплохо, но стоит повторить', Icons.trending_up,
-                Colors.orange.shade700)
-            : ('Пока тяжело — давай повторим', Icons.replay_outlined,
-                Colors.red.shade400);
+            ? (
+                'Неплохо, но стоит повторить',
+                Icons.trending_up,
+                Colors.orange.shade700
+              )
+            : (
+                'Пока тяжело — давай повторим',
+                Icons.replay_outlined,
+                Colors.red.shade400
+              );
 
     return Scaffold(
       appBar: AppBar(title: const Text('Результат')),
-      body: ListView(
+      body: SafeArea(
+          child: ListView(
         padding: const EdgeInsets.fromLTRB(20, 8, 20, 32),
         children: [
           Card(
@@ -53,8 +62,8 @@ class ResultScreen extends StatelessWidget {
                   Icon(verdict.$2, size: 56, color: verdict.$3),
                   const SizedBox(height: 12),
                   Text('$percent%',
-                      style: theme.textTheme.displaySmall?.copyWith(
-                          fontWeight: FontWeight.w800)),
+                      style: theme.textTheme.displaySmall
+                          ?.copyWith(fontWeight: FontWeight.w800)),
                   const SizedBox(height: 4),
                   Text(
                     '$correct из ${quiz.length} правильных',
@@ -84,8 +93,8 @@ class ResultScreen extends StatelessWidget {
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       Text('Вопрос ${i + 1}',
-                          style: theme.textTheme.labelMedium?.copyWith(
-                              color: theme.hintColor)),
+                          style: theme.textTheme.labelMedium
+                              ?.copyWith(color: theme.hintColor)),
                       const SizedBox(height: 4),
                       Text(quiz[i].question,
                           style: theme.textTheme.bodyLarge
@@ -126,12 +135,11 @@ class ResultScreen extends StatelessWidget {
           ),
           const SizedBox(height: 10),
           OutlinedButton(
-            onPressed: () =>
-                Navigator.of(context).popUntil((r) => r.isFirst),
+            onPressed: () => Navigator.of(context).popUntil((r) => r.isFirst),
             child: const Text('На главную'),
           ),
         ],
-      ),
+      )),
     );
   }
 }

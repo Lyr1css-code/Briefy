@@ -8,8 +8,7 @@ class QuizScreen extends StatefulWidget {
   final SavedLecture lecture;
   final AppSettings settings;
 
-  const QuizScreen(
-      {super.key, required this.lecture, required this.settings});
+  const QuizScreen({super.key, required this.lecture, required this.settings});
 
   @override
   State<QuizScreen> createState() => _QuizScreenState();
@@ -51,8 +50,7 @@ class _QuizScreenState extends State<QuizScreen> {
       }
     }
     final percent = (_total == 0) ? 0 : (correct * 100 / _total).round();
-    await HistoryStore()
-        .updateScore(widget.lecture.id, percent);
+    await HistoryStore().updateScore(widget.lecture.id, percent);
     if (!mounted) return;
     await Navigator.of(context).pushReplacement(MaterialPageRoute(
         builder: (_) => ResultScreen(
@@ -70,7 +68,8 @@ class _QuizScreenState extends State<QuizScreen> {
       appBar: AppBar(
         title: Text('Тест · ${_page + 1}/$_total'),
       ),
-      body: Column(
+      body: SafeArea(
+          child: Column(
         children: [
           Padding(
             padding: const EdgeInsets.fromLTRB(20, 8, 20, 4),
@@ -101,8 +100,7 @@ class _QuizScreenState extends State<QuizScreen> {
                 final question = widget.lecture.result.quiz[i];
                 final selected = _answers[i];
                 final revealed = selected != null;
-                final isCorrect =
-                    revealed && selected == question.correctIndex;
+                final isCorrect = revealed && selected == question.correctIndex;
 
                 return SingleChildScrollView(
                   padding: const EdgeInsets.fromLTRB(20, 16, 20, 24),
@@ -111,8 +109,7 @@ class _QuizScreenState extends State<QuizScreen> {
                     children: [
                       Text('Вопрос ${i + 1}',
                           style: theme.textTheme.labelMedium?.copyWith(
-                              color: theme.hintColor,
-                              letterSpacing: 0.5)),
+                              color: theme.hintColor, letterSpacing: 0.5)),
                       const SizedBox(height: 8),
                       Text(question.question,
                           style: theme.textTheme.titleLarge
@@ -188,8 +185,7 @@ class _QuizScreenState extends State<QuizScreen> {
                           ? (_allAnswered ? _finish : null)
                           : (_answered
                               ? () => _controller.nextPage(
-                                  duration:
-                                      const Duration(milliseconds: 250),
+                                  duration: const Duration(milliseconds: 250),
                                   curve: Curves.easeOut)
                               : null),
                       child: Text(_isLast ? 'Завершить тест' : 'Далее'),
@@ -200,7 +196,7 @@ class _QuizScreenState extends State<QuizScreen> {
             ),
           ),
         ],
-      ),
+      )),
     );
   }
 }
@@ -286,8 +282,8 @@ class _OptionTile extends StatelessWidget {
               const SizedBox(width: 12),
               Expanded(
                 child: Text(text,
-                    style: theme.textTheme.bodyLarge?.copyWith(
-                        color: fg, fontWeight: FontWeight.w500)),
+                    style: theme.textTheme.bodyLarge
+                        ?.copyWith(color: fg, fontWeight: FontWeight.w500)),
               ),
               if (trailing != null)
                 Icon(trailing, color: fg ?? Colors.green.shade600, size: 22),

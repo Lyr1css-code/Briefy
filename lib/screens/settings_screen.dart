@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:material_ui/material_ui.dart';
 import 'package:package_info_plus/package_info_plus.dart';
 
@@ -22,7 +23,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
   late final TextEditingController _baseUrlController;
   late bool _obscureKey;
   bool _saving = false;
-  late final Future<PackageInfo> _pkgInfo;
+  late final Future<PackageInfo?> _pkgInfo;
 
   late AppSettings _s;
 
@@ -30,7 +31,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
   void initState() {
     super.initState();
     _s = widget.settings;
-    _pkgInfo = PackageInfo.fromPlatform();
+    _pkgInfo = kIsWeb ? Future.value(null) : PackageInfo.fromPlatform();
     _keyController = TextEditingController(text: _s.apiKey);
     _modelController = TextEditingController(text: _s.model);
     _baseUrlController = TextEditingController(text: _s.baseUrl);
@@ -66,8 +67,8 @@ class _SettingsScreenState extends State<SettingsScreen> {
       fontScale: _s.fontScale,
     ));
     if (mounted) {
-      ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('Настройки сохранены')));
+      ScaffoldMessenger.of(context)
+          .showSnackBar(const SnackBar(content: Text('Настройки сохранены')));
     }
   }
 
@@ -93,8 +94,8 @@ class _SettingsScreenState extends State<SettingsScreen> {
       await HistoryStore().clearAll();
       widget.onChanged();
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-            const SnackBar(content: Text('История очищена')));
+        ScaffoldMessenger.of(context)
+            .showSnackBar(const SnackBar(content: Text('История очищена')));
       }
     }
   }
@@ -112,7 +113,8 @@ class _SettingsScreenState extends State<SettingsScreen> {
 
     return Scaffold(
       appBar: AppBar(title: const Text('Настройки')),
-      body: ListView(
+      body: SafeArea(
+          child: ListView(
         padding: const EdgeInsets.fromLTRB(20, 8, 20, 32),
         children: [
           // ---------- Провайдер ----------
@@ -146,8 +148,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
             isGemini
                 ? 'Google Gemini API — бесплатный ключ на aistudio.google.com'
                 : 'OpenAI-совместимый API: OpenRouter, DeepSeek, Groq и др.',
-            style: theme.textTheme.bodySmall
-                ?.copyWith(color: theme.hintColor),
+            style: theme.textTheme.bodySmall?.copyWith(color: theme.hintColor),
           ),
           const SizedBox(height: 20),
 
@@ -164,9 +165,8 @@ class _SettingsScreenState extends State<SettingsScreen> {
                     controller: _keyController,
                     obscureText: _obscureKey,
                     decoration: InputDecoration(
-                      labelText: isGemini
-                          ? 'Gemini API Key'
-                          : 'API Key (Bearer)',
+                      labelText:
+                          isGemini ? 'Gemini API Key' : 'API Key (Bearer)',
                       hintText: 'AIza... / sk-or-...',
                       border: const OutlineInputBorder(),
                       suffixIcon: IconButton(
@@ -207,8 +207,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                             ?.copyWith(color: theme.hintColor),
                       ),
                     ),
-                  if (SettingsStore.builtInKeyFor(_s.provider)
-                      .isNotEmpty) ...[
+                  if (SettingsStore.builtInKeyFor(_s.provider).isNotEmpty) ...[
                     const SizedBox(height: 8),
                     TextButton.icon(
                       onPressed: () {
@@ -336,12 +335,21 @@ class _SettingsScreenState extends State<SettingsScreen> {
               child: Column(
                 children: [
                   for (final (style, title, sub) in [
-                    (ExplainStyle.simple, 'Просто и с аналогиями',
-                        'Живые примеры и бытовые сравнения'),
-                    (ExplainStyle.brief, 'Кратко по фактам',
-                        'Только суть, без воды'),
-                    (ExplainStyle.exam, 'Подробно для экзамена',
-                        'Точные формулировки и нюансы'),
+                    (
+                      ExplainStyle.simple,
+                      'Просто и с аналогиями',
+                      'Живые примеры и бытовые сравнения'
+                    ),
+                    (
+                      ExplainStyle.brief,
+                      'Кратко по фактам',
+                      'Только суть, без воды'
+                    ),
+                    (
+                      ExplainStyle.exam,
+                      'Подробно для экзамена',
+                      'Точные формулировки и нюансы'
+                    ),
                   ])
                     RadioListTile<ExplainStyle>(
                       title: Text(title),
@@ -390,8 +398,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
           const SizedBox(height: 8),
           Card(
             child: ListTile(
-              leading: Icon(Icons.delete_outline,
-                  color: Colors.red.shade400),
+              leading: Icon(Icons.delete_outline, color: Colors.red.shade400),
               title: Text('Удалить все лекции',
                   style: TextStyle(color: Colors.red.shade400)),
               subtitle: const Text('Очистить историю и результаты тестов'),
@@ -406,12 +413,14 @@ class _SettingsScreenState extends State<SettingsScreen> {
           Card(
             child: Column(
               children: [
-                FutureBuilder<PackageInfo>(
+                FutureBuilder<PackageInfo?>(
                   future: _pkgInfo,
                   builder: (context, snap) {
-                    final v = snap.hasData
+                    final v = snap.hasData && snap.data != null
                         ? '${snap.data!.version} (${snap.data!.buildNumber})'
-                        : '…';
+                        : kIsWeb
+                            ? 'веб'
+                            : '…';
                     return ListTile(
                       leading: const Icon(Icons.info_outline),
                       title: const Text('Briefy'),
@@ -419,21 +428,22 @@ class _SettingsScreenState extends State<SettingsScreen> {
                     );
                   },
                 ),
-                const Divider(height: 1),
-                ListTile(
-                  leading: const Icon(Icons.system_update_alt),
-                  title: const Text('Проверить обновления'),
-                  subtitle: const Text(
-                      'Скачивание и установка нового APK'),
-                  trailing: const Icon(Icons.chevron_right),
-                  onTap: () => runUpdateCheck(context),
-                ),
+                if (!kIsWeb) ...[
+                  const Divider(height: 1),
+                  ListTile(
+                    leading: const Icon(Icons.system_update_alt),
+                    title: const Text('Проверить обновления'),
+                    subtitle: const Text('Скачивание и установка нового APK'),
+                    trailing: const Icon(Icons.chevron_right),
+                    onTap: () => runUpdateCheck(context),
+                  ),
+                ],
               ],
             ),
           ),
           const SizedBox(height: 16),
         ],
-      ),
+      )),
     );
   }
 }

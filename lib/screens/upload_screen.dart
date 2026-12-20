@@ -112,8 +112,8 @@ class _UploadScreenState extends State<UploadScreen> {
   Future<void> _analyze() async {
     final apiKey = SettingsStore.effectiveKey(widget.settings);
     if (apiKey.isEmpty) {
-      setState(() => _error =
-          'Не задан API-ключ. Откройте настройки и введите ключ.');
+      setState(() =>
+          _error = 'Не задан API-ключ. Откройте настройки и введите ключ.');
       return;
     }
     setState(() {
@@ -183,7 +183,8 @@ class _UploadScreenState extends State<UploadScreen> {
     final theme = Theme.of(context);
     return Scaffold(
       appBar: AppBar(title: const Text('Новая лекция')),
-      body: ListView(
+      body: SafeArea(
+          child: ListView(
         padding: const EdgeInsets.fromLTRB(16, 8, 16, 32),
         children: [
           // --- Зона загрузки файла ---
@@ -199,9 +200,7 @@ class _UploadScreenState extends State<UploadScreen> {
                     label: const Text('Выбрать файл (.txt, .pdf, .docx)'),
                     style: OutlinedButton.styleFrom(
                       minimumSize: const Size.fromHeight(52),
-                      side: BorderSide(
-                          color:
-                              theme.colorScheme.outlineVariant),
+                      side: BorderSide(color: theme.colorScheme.outlineVariant),
                       shape: RoundedRectangleBorder(
                           borderRadius: BorderRadius.circular(14)),
                     ),
@@ -226,24 +225,20 @@ class _UploadScreenState extends State<UploadScreen> {
                         const SizedBox(width: 12),
                         Expanded(
                           child: Column(
-                            crossAxisAlignment:
-                                CrossAxisAlignment.start,
+                            crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
                               Text(_fileName!,
                                   style: theme.textTheme.bodyMedium
-                                      ?.copyWith(
-                                          fontWeight:
-                                              FontWeight.w600),
+                                      ?.copyWith(fontWeight: FontWeight.w600),
                                   overflow: TextOverflow.ellipsis),
                               Text(
                                 [
-                                  if (_fileExt != null)
-                                    _fileExt!.toUpperCase(),
+                                  if (_fileExt != null) _fileExt!.toUpperCase(),
                                   _fmtSize(_fileSize),
                                   '${_pickedText!.length} символов',
                                 ].where((s) => s.isNotEmpty).join(' · '),
-                                style: theme.textTheme.bodySmall?.copyWith(
-                                    color: theme.hintColor),
+                                style: theme.textTheme.bodySmall
+                                    ?.copyWith(color: theme.hintColor),
                               ),
                             ],
                           ),
@@ -266,8 +261,8 @@ class _UploadScreenState extends State<UploadScreen> {
                         child: Text(
                           'Текст обрезан до $maxTextLength символов — этого '
                           'хватит для качественного разбора.',
-                          style: theme.textTheme.bodySmall?.copyWith(
-                              color: Colors.orange.shade700),
+                          style: theme.textTheme.bodySmall
+                              ?.copyWith(color: Colors.orange.shade700),
                         ),
                       ),
                   ],
@@ -278,8 +273,8 @@ class _UploadScreenState extends State<UploadScreen> {
           const SizedBox(height: 20),
           // --- Ручной ввод ---
           Text('или вставьте текст вручную',
-              style: theme.textTheme.bodySmall
-                  ?.copyWith(color: theme.hintColor)),
+              style:
+                  theme.textTheme.bodySmall?.copyWith(color: theme.hintColor)),
           const SizedBox(height: 8),
           Card(
             child: Padding(
@@ -306,8 +301,7 @@ class _UploadScreenState extends State<UploadScreen> {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Text('Вопросов в тесте',
-                      style: theme.textTheme.titleSmall),
+                  Text('Вопросов в тесте', style: theme.textTheme.titleSmall),
                   const SizedBox(height: 10),
                   SegmentedButton<int>(
                     segments: const [
@@ -334,12 +328,10 @@ class _UploadScreenState extends State<UploadScreen> {
                   const SizedBox(
                       width: 18,
                       height: 18,
-                      child:
-                          CircularProgressIndicator(strokeWidth: 2)),
+                      child: CircularProgressIndicator(strokeWidth: 2)),
                   const SizedBox(width: 12),
                   Expanded(
-                    child: Text(_status,
-                        style: theme.textTheme.bodyMedium),
+                    child: Text(_status, style: theme.textTheme.bodyMedium),
                   ),
                 ],
               ),
@@ -359,8 +351,7 @@ class _UploadScreenState extends State<UploadScreen> {
                       const SizedBox(width: 10),
                       Expanded(
                         child: Text(_error!,
-                            style:
-                                TextStyle(color: Colors.red.shade700)),
+                            style: TextStyle(color: Colors.red.shade700)),
                       ),
                     ],
                   ),
@@ -379,7 +370,7 @@ class _UploadScreenState extends State<UploadScreen> {
             label: Text(_loading ? 'Разбираю...' : 'Разобрать'),
           ),
         ],
-      ),
+      )),
     );
   }
 }

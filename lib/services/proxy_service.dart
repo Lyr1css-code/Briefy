@@ -1,12 +1,12 @@
 import 'dart:async';
 import 'dart:convert';
-import 'dart:io';
 
 import 'package:http/http.dart' as http;
 
 import '../models.dart';
 import '../storage.dart';
 import 'gemini.dart';
+import 'net_errors.dart';
 import 'openai.dart';
 import 'prompt.dart';
 
@@ -79,17 +79,18 @@ class ProxyService {
             }),
           )
           .timeout(const Duration(seconds: 120));
-    } on SocketException {
-      throw GeminiException(
-          'Нет соединения с интернетом. Проверьте сеть и попробуйте '
-          'ещё раз.',
-          isNetwork: true);
     } on TimeoutException {
       throw GeminiException(
           'Сервер не ответил за 120 секунд. Возможно, лекция слишком '
           'большая — попробуйте файл покороче.',
           isNetwork: true);
     } catch (e) {
+      if (isSocketError(e)) {
+        throw GeminiException(
+            'Нет соединения с интернетом. Проверьте сеть и попробуйте '
+            'ещё раз.',
+            isNetwork: true);
+      }
       throw GeminiException(
           'Ошибка соединения с прокси: $e',
           isNetwork: true);
