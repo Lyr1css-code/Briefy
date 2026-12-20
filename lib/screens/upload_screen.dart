@@ -111,7 +111,9 @@ class _UploadScreenState extends State<UploadScreen> {
 
   Future<void> _analyze() async {
     final apiKey = SettingsStore.effectiveKey(widget.settings);
-    if (apiKey.isEmpty) {
+    // Запрос может идти без ключа, если настроен прокси-воркер
+    // (DEFAULT_PROXY_URL) — AiService сам выберет ProxyService.
+    if (apiKey.isEmpty && !SettingsStore.useProxy(widget.settings)) {
       setState(() =>
           _error = 'Не задан API-ключ. Откройте настройки и введите ключ.');
       return;
