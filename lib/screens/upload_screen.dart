@@ -11,8 +11,9 @@ import 'cards_screen.dart';
 
 class UploadScreen extends StatefulWidget {
   final AppSettings settings;
+  final String? folderId;
 
-  const UploadScreen({super.key, required this.settings});
+  const UploadScreen({super.key, required this.settings, this.folderId});
 
   @override
   State<UploadScreen> createState() => _UploadScreenState();
@@ -132,6 +133,7 @@ class _UploadScreenState extends State<UploadScreen> {
       final saved = SavedLecture(
         id: DateTime.now().microsecondsSinceEpoch.toString(),
         title: result.title.isNotEmpty ? result.title : _sourceName,
+        folderId: widget.folderId,
         createdAt: DateTime.now(),
         result: result,
       );
