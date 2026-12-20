@@ -27,21 +27,21 @@ class _HelpSheet extends StatelessWidget {
                 style: theme.textTheme.titleLarge
                     ?.copyWith(fontWeight: FontWeight.w800)),
             const SizedBox(height: 14),
-            _HelpItem(
+            const _HelpItem(
               icon: Icons.photo_library_outlined,
               title: 'Фото и текст',
               text:
                   'Загружайте до 10+ страниц конспекта — приложение '
                   'само сожмёт их без потери чёткости букв.',
             ),
-            _HelpItem(
+            const _HelpItem(
               icon: Icons.help_outline,
               title: 'Пометка [?]',
               text:
                   'Если слово на фото написано неразборчиво, ИИ не '
                   'выдумывает его, а аккуратно помечает [?].',
             ),
-            _HelpItem(
+            const _HelpItem(
               icon: Icons.fact_check_outlined,
               title: 'Пометка «Проверка»',
               text:
@@ -49,7 +49,7 @@ class _HelpSheet extends StatelessWidget {
                   'факты, даты и формулы и помечает ошибки прямо в '
                   'тексте, а ссылки выводит внизу карточки.',
             ),
-            _HelpItem(
+            const _HelpItem(
               icon: Icons.schedule_outlined,
               title: 'Лимиты API',
               text:

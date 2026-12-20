@@ -9,7 +9,7 @@ Future<void> showWhatsNewDialog(BuildContext context, String version) {
     (r) => r.version == version,
     orElse: () => changelog.isNotEmpty
         ? changelog.first
-        : const ReleaseNote(version: version, title: '', bullets: []),
+        : ReleaseNote(version: version, title: '', bullets: const []),
   );
   return showDialog<void>(
     context: context,
