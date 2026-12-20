@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'dart:convert';
+import 'dart:typed_data';
 
 import 'package:http/http.dart' as http;
 
@@ -18,21 +19,25 @@ class ProxyService {
     required String lectureText,
     required String sourceName,
     required int quizCount,
+    Uint8List? imageBytes,
+    String? imageMimeType,
   }) async {
     final proxy = SettingsStore.proxyUrl.trim();
     if (proxy.isEmpty) {
       throw GeminiException('Прокси-воркер не настроен (DEFAULT_PROXY_URL).');
     }
-    if (lectureText.trim().isEmpty) {
+    if (lectureText.trim().isEmpty && imageBytes == null) {
       throw GeminiException('Текст лекции пуст — нечего разбирать.');
     }
 
     final model = SettingsStore.effectiveModel(settings);
+    final hasImage = imageBytes != null && imageMimeType != null;
     final prompt = buildLecturePrompt(
       sourceName: sourceName,
       lectureText: lectureText,
       quizCount: quizCount,
       style: settings.explainStyle,
+      imageSource: hasImage,
     );
 
     // Собираем «upstream»-тело запроса — воркер пересылает его как есть.
@@ -43,7 +48,19 @@ class ProxyService {
       provider = 'gemini';
       upstreamBody = {
         'contents': [
-          {'role': 'user', 'parts': [{'text': prompt}]}
+          {
+            'role': 'user',
+            'parts': [
+              {'text': prompt},
+              if (hasImage)
+                {
+                  'inline_data': {
+                    'mime_type': imageMimeType,
+                    'data': base64Encode(imageBytes),
+                  }
+                },
+            ]
+          }
         ],
         'generationConfig': {
           'responseMimeType': 'application/json',
@@ -57,7 +74,21 @@ class ProxyService {
       upstreamBody = {
         'model': model,
         'messages': [
-          {'role': 'user', 'content': prompt}
+          {
+            'role': 'user',
+            'content': hasImage
+                ? [
+                    {'type': 'text', 'text': prompt},
+                    {
+                      'type': 'image_url',
+                      'image_url': {
+                        'url':
+                            'data:$imageMimeType;base64,${base64Encode(imageBytes)}'
+                      }
+                    },
+                  ]
+                : prompt,
+          }
         ],
         'temperature': 0.7,
         'response_format': {'type': 'json_object'},

@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'dart:convert';
+import 'dart:typed_data';
 
 import 'package:http/http.dart' as http;
 
@@ -31,27 +32,42 @@ class GeminiService {
     required String sourceName,
     required int quizCount,
     required ExplainStyle style,
+    Uint8List? imageBytes,
+    String? imageMimeType,
   }) async {
     if (apiKey.isEmpty) {
       throw GeminiException(
           'Не задан Gemini API Key. Откройте настройки и введите ключ '
           '(или соберите приложение с --dart-define=GEMINI_API_KEY=...).');
     }
-    if (lectureText.trim().isEmpty) {
+    if (lectureText.trim().isEmpty && imageBytes == null) {
       throw GeminiException('Текст лекции пуст — нечего разбирать.');
     }
 
+    final hasImage = imageBytes != null && imageMimeType != null;
     final prompt = buildLecturePrompt(
       sourceName: sourceName,
       lectureText: lectureText,
       quizCount: quizCount,
       style: style,
+      imageSource: hasImage,
     );
+
+    final parts = <Map<String, dynamic>>[
+      {'text': prompt},
+      if (hasImage)
+        {
+          'inline_data': {
+            'mime_type': imageMimeType,
+            'data': base64Encode(imageBytes),
+          }
+        },
+    ];
 
     final uri = Uri.parse('$_baseUrl/$model:generateContent?key=$apiKey');
     final body = jsonEncode({
       'contents': [
-        {'role': 'user', 'parts': [{'text': prompt}]}
+        {'role': 'user', 'parts': parts}
       ],
       'generationConfig': {
         'responseMimeType': 'application/json',

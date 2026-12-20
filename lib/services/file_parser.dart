@@ -19,8 +19,19 @@ class ParseResult {
   final String? errorMessage;
   final bool truncated;
 
+  /// Байты изображения (jpg/png/webp) — для фото-конспектов,
+  /// текст из них извлекает Gemini (OCR), а не парсер.
+  final Uint8List? imageBytes;
+  final String? imageMimeType;
+
+  bool get isImage => imageBytes != null;
+
   const ParseResult.ok(this.text,
-      {this.fileName, this.fileSize, this.truncated = false})
+      {this.fileName,
+      this.fileSize,
+      this.truncated = false,
+      this.imageBytes,
+      this.imageMimeType})
       : error = null,
         errorMessage = null;
 
@@ -28,11 +39,16 @@ class ParseResult {
       : text = null,
         fileName = null,
         fileSize = null,
-        truncated = false;
+        truncated = false,
+        imageBytes = null,
+        imageMimeType = null;
 }
 
 class FileParser {
-  static const allowedExtensions = ['txt', 'pdf', 'docx'];
+  static const allowedExtensions = [
+    'txt', 'pdf', 'docx', 'jpg', 'jpeg', 'png', 'webp'
+  ];
+  static const _imageExtensions = {'jpg', 'jpeg', 'png', 'webp'};
 
   /// Выбор файла пользователем.
   static Future<ParseResult?> pickAndParse() async {
@@ -47,11 +63,13 @@ class FileParser {
                 : ''))
         .toLowerCase();
     final res = await parse(ext, file);
-    if (res.text != null) {
-      return ParseResult.ok(res.text!,
+    if (res.text != null || res.isImage) {
+      return ParseResult.ok(res.text ?? '',
           fileName: res.fileName,
           fileSize: await file.length(),
-          truncated: res.truncated);
+          truncated: res.truncated,
+          imageBytes: res.imageBytes,
+          imageMimeType: res.imageMimeType);
     }
     return res;
   }
@@ -64,10 +82,15 @@ class FileParser {
         return _parsePdf(file);
       case 'docx':
         return _parseDocx(file);
+      case 'jpg':
+      case 'jpeg':
+      case 'png':
+      case 'webp':
+        return _parseImage(file, ext);
       default:
         return ParseResult.error(ParseErrorKind.unsupported,
             'Формат .${ext.isEmpty ? "?" : ext} не поддерживается. '
-                'Выберите .txt, .pdf или .docx.');
+                'Выберите .txt, .pdf, .docx или фото (jpg, png, webp).');
     }
   }
 
@@ -138,6 +161,30 @@ class FileParser {
     } catch (e) {
       return ParseResult.error(ParseErrorKind.empty,
           'Не удалось прочитать .docx файл: $e');
+    }
+  }
+
+  /// Фото конспекта/слайдов: текст не извлекаем локально —
+  /// байты уходят в Gemini как inline_data, OCR делает модель.
+  static Future<ParseResult> _parseImage(PlatformFile file, String ext) async {
+    try {
+      final bytes = await _bytes(file);
+      if (bytes.isEmpty) {
+        return const ParseResult.error(ParseErrorKind.empty,
+            'Файл изображения пуст — выберите другой.');
+      }
+      final mime = switch (ext) {
+        'png' => 'image/png',
+        'webp' => 'image/webp',
+        _ => 'image/jpeg',
+      };
+      return ParseResult.ok('',
+          fileName: file.name,
+          imageBytes: bytes,
+          imageMimeType: mime);
+    } catch (e) {
+      return ParseResult.error(ParseErrorKind.empty,
+          'Не удалось прочитать изображение: $e');
     }
   }
 
