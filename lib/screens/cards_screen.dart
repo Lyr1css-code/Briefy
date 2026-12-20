@@ -8,8 +8,7 @@ class CardsScreen extends StatefulWidget {
   final SavedLecture lecture;
   final AppSettings settings;
 
-  const CardsScreen(
-      {super.key, required this.lecture, required this.settings});
+  const CardsScreen({super.key, required this.lecture, required this.settings});
 
   @override
   State<CardsScreen> createState() => _CardsScreenState();
@@ -33,10 +32,11 @@ class _CardsScreenState extends State<CardsScreen> {
 
     return Scaffold(
       appBar: AppBar(
-        title: Text(widget.lecture.result.title,
-            overflow: TextOverflow.ellipsis),
+        title:
+            Text(widget.lecture.result.title, overflow: TextOverflow.ellipsis),
       ),
-      body: Column(
+      body: SafeArea(
+          child: Column(
         children: [
           Padding(
             padding: const EdgeInsets.fromLTRB(20, 8, 20, 4),
@@ -105,9 +105,7 @@ class _CardsScreenState extends State<CardsScreen> {
                           borderRadius: BorderRadius.circular(12),
                           border: Border(
                             left: BorderSide(
-                                color: Theme.of(context)
-                                    .colorScheme
-                                    .primary,
+                                color: Theme.of(context).colorScheme.primary,
                                 width: 4),
                           ),
                         ),
@@ -118,9 +116,8 @@ class _CardsScreenState extends State<CardsScreen> {
                                 style: TextStyle(
                                     fontSize: 12,
                                     fontWeight: FontWeight.w700,
-                                    color: Theme.of(context)
-                                        .colorScheme
-                                        .primary,
+                                    color:
+                                        Theme.of(context).colorScheme.primary,
                                     letterSpacing: 0.5)),
                             const SizedBox(height: 4),
                             Text(c.takeaway,
@@ -158,8 +155,8 @@ class _CardsScreenState extends State<CardsScreen> {
                       onPressed: isLast
                           ? () async {
                               final nav = Navigator.of(context);
-                              final retake = await nav.push<bool>(
-                                  MaterialPageRoute(
+                              final retake =
+                                  await nav.push<bool>(MaterialPageRoute(
                                       builder: (_) => QuizScreen(
                                             lecture: widget.lecture,
                                             settings: widget.settings,
@@ -180,7 +177,7 @@ class _CardsScreenState extends State<CardsScreen> {
             ),
           ),
         ],
-      ),
+      )),
     );
   }
 }

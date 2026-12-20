@@ -30,9 +30,8 @@ class _FolderScreenState extends State<FolderScreen> {
 
   void _reload() {
     setState(() {
-      _future = _history.loadAll().then((all) => all
-          .where((l) => l.folderId == widget.folder?.id)
-          .toList());
+      _future = _history.loadAll().then(
+          (all) => all.where((l) => l.folderId == widget.folder?.id).toList());
     });
   }
 
@@ -69,7 +68,8 @@ class _FolderScreenState extends State<FolderScreen> {
         icon: const Icon(Icons.add),
         label: const Text('Добавить лекцию'),
       ),
-      body: FutureBuilder<List<SavedLecture>>(
+      body: SafeArea(
+          child: FutureBuilder<List<SavedLecture>>(
         future: _future,
         builder: (context, snap) {
           if (!snap.hasData) {
@@ -84,8 +84,7 @@ class _FolderScreenState extends State<FolderScreen> {
                   mainAxisSize: MainAxisSize.min,
                   children: [
                     Icon(Icons.folder_open_outlined,
-                        size: 56,
-                        color: Theme.of(context).hintColor),
+                        size: 56, color: Theme.of(context).hintColor),
                     const SizedBox(height: 12),
                     Text(
                       folder == null
@@ -119,7 +118,7 @@ class _FolderScreenState extends State<FolderScreen> {
             ),
           );
         },
-      ),
+      )),
     );
   }
 
@@ -147,11 +146,9 @@ class _FolderScreenState extends State<FolderScreen> {
         ),
         actions: [
           TextButton(
-              onPressed: () => Navigator.pop(ctx),
-              child: const Text('Отмена')),
+              onPressed: () => Navigator.pop(ctx), child: const Text('Отмена')),
           FilledButton(
-              onPressed: () =>
-                  Navigator.pop(ctx, controller.text.trim()),
+              onPressed: () => Navigator.pop(ctx, controller.text.trim()),
               child: const Text('Сохранить')),
         ],
       ),

@@ -59,59 +59,60 @@ class _HomeScreenState extends State<HomeScreen> {
     return DefaultTabController(
       length: 2,
       child: Scaffold(
-        appBar: AppBar(
-          title: const Text('Briefy'),
-          bottom: const TabBar(
-            tabs: [
-              Tab(text: 'Папки'),
-              Tab(text: 'Лекции'),
+          appBar: AppBar(
+            title: const Text('Briefy'),
+            bottom: const TabBar(
+              tabs: [
+                Tab(text: 'Папки'),
+                Tab(text: 'Лекции'),
+              ],
+            ),
+            actions: [
+              IconButton(
+                icon: const Icon(Icons.settings_outlined),
+                onPressed: widget.onOpenSettings,
+              ),
             ],
           ),
-          actions: [
-            IconButton(
-              icon: const Icon(Icons.settings_outlined),
-              onPressed: widget.onOpenSettings,
+          floatingActionButton: FloatingActionButton.extended(
+            onPressed: () => _openUpload(null),
+            icon: const Icon(Icons.add),
+            label: const Text('Новая лекция'),
+          ),
+          body: SafeArea(
+            child: FutureBuilder<(List<Folder>, List<SavedLecture>)>(
+              future: _future,
+              builder: (context, snap) {
+                if (!snap.hasData) {
+                  return const Center(child: CircularProgressIndicator());
+                }
+                final folders = snap.data!.$1;
+                final lectures = snap.data!.$2;
+                return TabBarView(
+                  children: [
+                    _FoldersTab(
+                      folders: folders,
+                      lectures: lectures,
+                      onRefresh: () async => _reload(),
+                      onOpenFolder: (f) => _openFolder(f),
+                      onOpenUnfiled: _openUnfiled,
+                      onCreateFolder: _createFolder,
+                      onRenameFolder: _renameFolder,
+                      onDeleteFolder: _deleteFolder,
+                    ),
+                    _LecturesTab(
+                      items: lectures,
+                      onRefresh: () async => _reload(),
+                      onNewLecture: () => _openUpload(null),
+                      onOpenLecture: _openLecture,
+                      onRenameLecture: _renameLecture,
+                      onDeleteLecture: _deleteLecture,
+                    ),
+                  ],
+                );
+              },
             ),
-          ],
-        ),
-        floatingActionButton: FloatingActionButton.extended(
-          onPressed: () => _openUpload(null),
-          icon: const Icon(Icons.add),
-          label: const Text('Новая лекция'),
-        ),
-        body: FutureBuilder<(List<Folder>, List<SavedLecture>)>(
-          future: _future,
-          builder: (context, snap) {
-            if (!snap.hasData) {
-              return const Center(child: CircularProgressIndicator());
-            }
-            final folders = snap.data!.$1;
-            final lectures = snap.data!.$2;
-            return TabBarView(
-              children: [
-                _FoldersTab(
-                  folders: folders,
-                  lectures: lectures,
-                  onRefresh: () async => _reload(),
-                  onOpenFolder: (f) => _openFolder(f),
-                  onOpenUnfiled: _openUnfiled,
-                  onCreateFolder: _createFolder,
-                  onRenameFolder: _renameFolder,
-                  onDeleteFolder: _deleteFolder,
-                ),
-                _LecturesTab(
-                  items: lectures,
-                  onRefresh: () async => _reload(),
-                  onNewLecture: () => _openUpload(null),
-                  onOpenLecture: _openLecture,
-                  onRenameLecture: _renameLecture,
-                  onDeleteLecture: _deleteLecture,
-                ),
-              ],
-            );
-          },
-        ),
-      ),
+          )),
     );
   }
 
@@ -124,8 +125,7 @@ class _HomeScreenState extends State<HomeScreen> {
 
   Future<void> _openFolder(Folder f) async {
     await Navigator.of(context).push(MaterialPageRoute(
-        builder: (_) =>
-            FolderScreen(settings: widget.settings, folder: f)));
+        builder: (_) => FolderScreen(settings: widget.settings, folder: f)));
     _reload();
   }
 
@@ -156,9 +156,8 @@ class _HomeScreenState extends State<HomeScreen> {
       context: context,
       builder: (ctx) => StatefulBuilder(
         builder: (ctx, setDlg) => AlertDialog(
-          title: Text(initialName == null
-              ? 'Новая папка'
-              : 'Переименовать папку'),
+          title:
+              Text(initialName == null ? 'Новая папка' : 'Переименовать папку'),
           content: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
@@ -183,16 +182,14 @@ class _HomeScreenState extends State<HomeScreen> {
                           color: Color(c),
                           shape: BoxShape.circle,
                           border: Border.all(
-                            color: color == c
-                                ? Colors.white
-                                : Colors.transparent,
+                            color:
+                                color == c ? Colors.white : Colors.transparent,
                             width: 3,
                           ),
                           boxShadow: color == c
                               ? [
                                   BoxShadow(
-                                      color: Color(c)
-                                          .withValues(alpha: 0.5),
+                                      color: Color(c).withValues(alpha: 0.5),
                                       blurRadius: 6)
                                 ]
                               : null,
@@ -232,8 +229,8 @@ class _HomeScreenState extends State<HomeScreen> {
   }
 
   Future<void> _renameFolder(Folder f) async {
-    final draft = await _folderDialog(
-        initialName: f.name, initialColor: f.color);
+    final draft =
+        await _folderDialog(initialName: f.name, initialColor: f.color);
     if (draft == null || !mounted) return;
     if (draft.name != f.name) await _folders.rename(f.id, draft.name);
     if (draft.color != f.color) {
@@ -247,8 +244,7 @@ class _HomeScreenState extends State<HomeScreen> {
       context: context,
       builder: (ctx) => AlertDialog(
         title: Text('Удалить папку «${f.name}»?'),
-        content: const Text(
-            'Сама папка будет удалена, а лекции внутри '
+        content: const Text('Сама папка будет удалена, а лекции внутри '
             'переместятся в «Без папки».'),
         actions: [
           TextButton(
@@ -281,11 +277,9 @@ class _HomeScreenState extends State<HomeScreen> {
         ),
         actions: [
           TextButton(
-              onPressed: () => Navigator.pop(ctx),
-              child: const Text('Отмена')),
+              onPressed: () => Navigator.pop(ctx), child: const Text('Отмена')),
           FilledButton(
-              onPressed: () =>
-                  Navigator.pop(ctx, controller.text.trim()),
+              onPressed: () => Navigator.pop(ctx, controller.text.trim()),
               child: const Text('Сохранить')),
         ],
       ),
@@ -344,8 +338,7 @@ class _FoldersTab extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final unfiled =
-        lectures.where((l) => l.folderId == null).length;
+    final unfiled = lectures.where((l) => l.folderId == null).length;
     return RefreshIndicator(
       onRefresh: onRefresh,
       child: ListView(
@@ -423,9 +416,7 @@ class _FolderCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final f = folder;
-    final color = f == null
-        ? Theme.of(context).hintColor
-        : Color(f.color);
+    final color = f == null ? Theme.of(context).hintColor : Color(f.color);
     return Card(
       child: InkWell(
         borderRadius: BorderRadius.circular(16),
@@ -442,9 +433,7 @@ class _FolderCard extends StatelessWidget {
                   borderRadius: BorderRadius.circular(13),
                 ),
                 child: Icon(
-                  f == null
-                      ? Icons.folder_off_outlined
-                      : Icons.folder_outlined,
+                  f == null ? Icons.folder_off_outlined : Icons.folder_outlined,
                   color: color,
                 ),
               ),
@@ -480,13 +469,11 @@ class _FolderCard extends StatelessWidget {
                   itemBuilder: (_) => const [
                     PopupMenuItem(
                         value: 'rename', child: Text('Переименовать')),
-                    PopupMenuItem(
-                        value: 'delete', child: Text('Удалить')),
+                    PopupMenuItem(value: 'delete', child: Text('Удалить')),
                   ],
                 )
               else
-                const Icon(Icons.chevron_right,
-                    color: Colors.grey),
+                const Icon(Icons.chevron_right, color: Colors.grey),
             ],
           ),
         ),
@@ -546,8 +533,10 @@ class _LecturesTab extends StatelessWidget {
                 'Загрузите конспект или вставьте текст лекции — '
                 'я разберу его в карточки и составлю тест.',
                 textAlign: TextAlign.center,
-                style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                    color: Theme.of(context).hintColor),
+                style: Theme.of(context)
+                    .textTheme
+                    .bodyMedium
+                    ?.copyWith(color: Theme.of(context).hintColor),
               ),
               const SizedBox(height: 24),
               FilledButton.icon(
@@ -606,9 +595,7 @@ class _StatsCard extends StatelessWidget {
               ),
             ),
             Container(
-                width: 1,
-                height: 36,
-                color: Theme.of(context).dividerColor),
+                width: 1, height: 36, color: Theme.of(context).dividerColor),
             Expanded(
               child: _Stat(
                 icon: Icons.emoji_events_outlined,
@@ -617,9 +604,7 @@ class _StatsCard extends StatelessWidget {
               ),
             ),
             Container(
-                width: 1,
-                height: 36,
-                color: Theme.of(context).dividerColor),
+                width: 1, height: 36, color: Theme.of(context).dividerColor),
             Expanded(
               child: _Stat(
                 icon: Icons.quiz_outlined,
@@ -638,8 +623,7 @@ class _Stat extends StatelessWidget {
   final IconData icon;
   final String label;
   final String value;
-  const _Stat(
-      {required this.icon, required this.label, required this.value});
+  const _Stat({required this.icon, required this.label, required this.value});
 
   @override
   Widget build(BuildContext context) {
@@ -655,8 +639,10 @@ class _Stat extends StatelessWidget {
         const SizedBox(height: 2),
         Text(label,
             textAlign: TextAlign.center,
-            style: Theme.of(context).textTheme.labelSmall?.copyWith(
-                color: Theme.of(context).hintColor)),
+            style: Theme.of(context)
+                .textTheme
+                .labelSmall
+                ?.copyWith(color: Theme.of(context).hintColor)),
       ],
     );
   }

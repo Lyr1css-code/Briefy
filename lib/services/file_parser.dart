@@ -1,5 +1,4 @@
 import 'dart:convert';
-import 'dart:io';
 
 import 'package:archive/archive.dart';
 import 'package:file_picker/file_picker.dart';
@@ -40,6 +39,7 @@ class FileParser {
     final file = await FilePicker.pickFile(
       type: FileType.custom,
       allowedExtensions: allowedExtensions,
+      withData: true,
     );
     if (file == null) return null;
     final ext = (file.extension ??
@@ -51,7 +51,7 @@ class FileParser {
     if (res.text != null) {
       return ParseResult.ok(res.text!,
           fileName: res.fileName,
-          fileSize: await file.length(),
+          fileSize: file.bytes?.length,
           truncated: res.truncated);
     }
     return res;
@@ -73,19 +73,15 @@ class FileParser {
   }
 
   static Future<Uint8List> _bytes(PlatformFile file) async {
-    // На Android path часто null (content:// URI) — читаем байты через плагин.
-    if (file.path != null) return File(file.path!).readAsBytes();
+    // Единый путь для всех платформ: на Android path может быть null
+    // (content://), на Web path — blob URL. withData:true гарантирует bytes.
+    if (file.bytes != null) return file.bytes!;
     return file.readAsBytes();
   }
 
   static Future<ParseResult> _parseTxt(PlatformFile file) async {
     try {
-      String raw;
-      if (file.path != null) {
-        raw = await File(file.path!).readAsString(encoding: utf8);
-      } else {
-        raw = utf8.decode(await _bytes(file));
-      }
+      final raw = utf8.decode(await _bytes(file));
       return _finish(raw.trim(), file.name);
     } catch (e) {
       return ParseResult.error(ParseErrorKind.empty,

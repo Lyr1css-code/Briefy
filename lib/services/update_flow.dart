@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:material_ui/material_ui.dart';
 
 import 'update_service.dart';
@@ -7,6 +8,8 @@ import 'update_service.dart';
 /// но диалог обновления всё равно показывается.
 Future<void> runUpdateCheck(BuildContext context,
     {bool silent = false}) async {
+  // OTA-обновление APK актуально только для нативных сборок.
+  if (kIsWeb) return;
   UpdateCheckResult result;
   if (!silent) {
     ScaffoldMessenger.of(context).showSnackBar(
