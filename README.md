@@ -8,7 +8,7 @@
 
 [![Flutter](https://img.shields.io/badge/Flutter-Dart-02569B?style=flat-square&logo=flutter)](pubspec.yaml)
 [![Platform](https://img.shields.io/badge/Platform-Android%20%2F%20Web%20PWA-3DDC84?style=flat-square&logo=android&logoColor=white)](#-быстрые-ссылки)
-[![Release](https://img.shields.io/badge/Release-v1.0.9-brightgreen?style=flat-square&logo=github)](https://github.com/Lyr1css-code/lecture-tutor/releases/latest)
+[![Release](https://img.shields.io/github/v/release/Lyr1css-code/lecture-tutor?label=Release&color=blue&logo=github)](https://github.com/Lyr1css-code/lecture-tutor/releases/latest)
 [![Cloudflare Workers](https://img.shields.io/badge/Proxy-Cloudflare%20Workers-F38020?style=flat-square&logo=cloudflare)](worker/)
 [![Gemini API](https://img.shields.io/badge/AI-Gemini%20API-8E75B2?style=flat-square&logo=googlegemini)](https://ai.google.dev)
 
@@ -43,6 +43,8 @@
 - 🤖 **Гибкие провайдеры ИИ** — **Gemini** (через бесплатный прокси Cloudflare Workers или свой ключ) и любой **OpenAI-совместимый API** (OpenRouter, DeepSeek, Groq и др.)
 - 🎴 **Карточки и тесты** — ИИ выделяет главное простым языком, в конце проверяет понимание интерактивным тестом
 - 📊 **Трекер прогресса** — история лекций, баллы, список ошибок для повторения
+- 📚 **Шпаргалка «Как это работает»** — мини-обучение: открывается при первом запуске и всегда доступна по иконке `?` в AppBar
+- 🆕 **Окно «Что нового»** — показывается один раз после каждого обновления версии со списком изменений
 - 🌙 **Светлая и тёмная тема**, настройка размера шрифта
 
 ---
