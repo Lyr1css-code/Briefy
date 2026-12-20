@@ -148,12 +148,17 @@ export default {
     }
 
     // Проксируем статус и тело ответа как есть.
+    // Retry-After сохраняем — приложение показывает таймер до сброса лимита.
     const text = await upstreamResp.text();
+    const passthrough = {};
+    const retryAfter = upstreamResp.headers.get('Retry-After');
+    if (retryAfter) passthrough['Retry-After'] = retryAfter;
     return new Response(text, {
       status: upstreamResp.status,
       headers: {
         'Content-Type':
           upstreamResp.headers.get('Content-Type') || 'application/json',
+        ...passthrough,
         ...CORS_HEADERS,
       },
     });

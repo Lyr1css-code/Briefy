@@ -26,6 +26,9 @@ class AppSettings {
   final ExplainStyle explainStyle;
   final FontScale fontScale;
 
+  /// Сверять факты с интернетом через Google Search (только Gemini).
+  final bool googleSearch;
+
   const AppSettings({
     this.provider = AiProvider.gemini,
     this.apiKey = '',
@@ -34,6 +37,7 @@ class AppSettings {
     this.theme = ThemeChoice.system,
     this.explainStyle = ExplainStyle.simple,
     this.fontScale = FontScale.normal,
+    this.googleSearch = true,
   });
 
   AppSettings copyWith({
@@ -44,6 +48,7 @@ class AppSettings {
     ThemeChoice? theme,
     ExplainStyle? explainStyle,
     FontScale? fontScale,
+    bool? googleSearch,
   }) {
     return AppSettings(
       provider: provider ?? this.provider,
@@ -53,6 +58,7 @@ class AppSettings {
       theme: theme ?? this.theme,
       explainStyle: explainStyle ?? this.explainStyle,
       fontScale: fontScale ?? this.fontScale,
+      googleSearch: googleSearch ?? this.googleSearch,
     );
   }
 }
@@ -65,12 +71,12 @@ class SettingsStore {
   static const _kTheme = 'theme_choice';
   static const _kStyle = 'explain_style';
   static const _kFontScale = 'font_scale';
+  static const _kGoogleSearch = 'google_search';
 
   // --- Встроенные значения из --dart-define ---
   static const geminiApiKey = String.fromEnvironment('GEMINI_API_KEY');
   static const openAiApiKey = String.fromEnvironment('OPENAI_API_KEY');
-  static const envDefaultProvider =
-      String.fromEnvironment('DEFAULT_PROVIDER');
+  static const envDefaultProvider = String.fromEnvironment('DEFAULT_PROVIDER');
   static const envBaseUrl = String.fromEnvironment('DEFAULT_BASE_URL');
   static const envModel = String.fromEnvironment('DEFAULT_MODEL');
   static const proxyUrl = String.fromEnvironment('DEFAULT_PROXY_URL');
@@ -110,10 +116,9 @@ class SettingsStore {
       baseUrl: prefs.getString(_kBaseUrl) ?? '',
       model: prefs.getString(_kModel) ?? '',
       theme: ThemeChoice.values[prefs.getInt(_kTheme) ?? 0],
-      explainStyle:
-          ExplainStyle.values[prefs.getInt(_kStyle) ?? 0],
-      fontScale:
-          FontScale.values[prefs.getInt(_kFontScale) ?? 1],
+      explainStyle: ExplainStyle.values[prefs.getInt(_kStyle) ?? 0],
+      fontScale: FontScale.values[prefs.getInt(_kFontScale) ?? 1],
+      googleSearch: prefs.getBool(_kGoogleSearch) ?? true,
     );
   }
 
@@ -127,6 +132,7 @@ class SettingsStore {
     await prefs.setInt(_kTheme, s.theme.index);
     await prefs.setInt(_kStyle, s.explainStyle.index);
     await prefs.setInt(_kFontScale, s.fontScale.index);
+    await prefs.setBool(_kGoogleSearch, s.googleSearch);
   }
 
   /// Итоговый API-ключ: пользовательский, иначе встроенный для провайдера.

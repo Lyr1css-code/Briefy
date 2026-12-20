@@ -14,11 +14,12 @@ class AiService {
     required String sourceName,
     required int quizCount,
     List<ParseResult> images = const [],
+    bool googleSearch = false,
   }) {
     // 1. Пользовательский ключ — прямой запрос.
     if (settings.apiKey.trim().isNotEmpty) {
-      return _direct(settings, settings.apiKey.trim(), lectureText,
-          sourceName, quizCount, images);
+      return _direct(settings, settings.apiKey.trim(), lectureText, sourceName,
+          quizCount, images, googleSearch);
     }
     // 2. Прокси-воркер — ключ живёт на сервере.
     if (SettingsStore.useProxy(settings)) {
@@ -28,16 +29,22 @@ class AiService {
         sourceName: sourceName,
         quizCount: quizCount,
         images: images,
+        googleSearch: googleSearch,
       );
     }
     // 3. Встроенный ключ из --dart-define.
-    return _direct(settings, SettingsStore.effectiveKey(settings),
-        lectureText, sourceName, quizCount, images);
+    return _direct(settings, SettingsStore.effectiveKey(settings), lectureText,
+        sourceName, quizCount, images, googleSearch);
   }
 
-  static Future<LectureResult> _direct(AppSettings settings, String apiKey,
-      String lectureText, String sourceName, int quizCount,
-      List<ParseResult> images) {
+  static Future<LectureResult> _direct(
+      AppSettings settings,
+      String apiKey,
+      String lectureText,
+      String sourceName,
+      int quizCount,
+      List<ParseResult> images,
+      bool googleSearch) {
     final model = SettingsStore.effectiveModel(settings);
     switch (settings.provider) {
       case AiProvider.gemini:
@@ -49,6 +56,7 @@ class AiService {
           quizCount: quizCount,
           style: settings.explainStyle,
           images: images,
+          googleSearch: googleSearch,
         );
       case AiProvider.openai:
         return OpenAiService.analyze(

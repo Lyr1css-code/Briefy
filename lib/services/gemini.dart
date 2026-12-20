@@ -32,6 +32,7 @@ class GeminiService {
     required int quizCount,
     required ExplainStyle style,
     List<ParseResult> images = const [],
+    bool googleSearch = false,
   }) async {
     if (apiKey.isEmpty) {
       throw GeminiException(
@@ -53,6 +54,7 @@ class GeminiService {
       quizCount: quizCount,
       style: style,
       imageSource: hasImage,
+      grounding: googleSearch,
     );
 
     // Страницы идут строго в порядке списка: текст-метка + inline_data.
@@ -70,7 +72,7 @@ class GeminiService {
     ];
 
     final uri = Uri.parse('$_baseUrl/$model:generateContent?key=$apiKey');
-    final body = jsonEncode({
+    final payload = <String, dynamic>{
       'contents': [
         {'role': 'user', 'parts': parts}
       ],
@@ -79,37 +81,54 @@ class GeminiService {
         'temperature': 0.7,
         'maxOutputTokens': 8192,
       },
-    });
+    };
+    if (googleSearch) {
+      payload['tools'] = [
+        {'google_search': <String, dynamic>{}}
+      ];
+    }
 
     http.Response resp;
-    try {
-      resp = await http
-          .post(
-            uri,
-            headers: {'Content-Type': 'application/json'},
-            body: body,
-          )
-          .timeout(const Duration(seconds: 120));
-    } on TimeoutException {
-      throw GeminiException(
-          'Сервер не ответил за 120 секунд. Возможно, лекция слишком '
-          'большая — попробуйте файл покороче.',
-          isNetwork: true);
-    } on http.ClientException catch (e) {
-      throw GeminiException(
-          'Ошибка соединения: ${e.message}. Проверьте интернет и '
-          'попробуйте ещё раз.',
-          isNetwork: true);
-    } catch (e) {
-      if (isSocketError(e)) {
+    var currentPayload = payload;
+    while (true) {
+      try {
+        resp = await http
+            .post(
+              uri,
+              headers: {'Content-Type': 'application/json'},
+              body: jsonEncode(currentPayload),
+            )
+            .timeout(const Duration(seconds: 120));
+      } on TimeoutException {
         throw GeminiException(
-            'Нет соединения с интернетом. Проверьте Wi-Fi/мобильную сеть '
-            'и попробуйте ещё раз.',
+            'Сервер не ответил за 120 секунд. Возможно, лекция слишком '
+            'большая — попробуйте файл покороче.',
+            isNetwork: true);
+      } on http.ClientException catch (e) {
+        throw GeminiException(
+            'Ошибка соединения: ${e.message}. Проверьте интернет и '
+            'попробуйте ещё раз.',
+            isNetwork: true);
+      } catch (e) {
+        if (isSocketError(e)) {
+          throw GeminiException(
+              'Нет соединения с интернетом. Проверьте Wi-Fi/мобильную сеть '
+              'и попробуйте ещё раз.',
+              isNetwork: true);
+        }
+        throw GeminiException('Не удалось выполнить запрос: $e',
             isNetwork: true);
       }
-      throw GeminiException(
-          'Не удалось выполнить запрос: $e',
-          isNetwork: true);
+
+      // Если ключ/тариф не поддерживает Google Search (400/429),
+      // делаем один повтор без tools, чтобы разбор не падал.
+      if (resp.statusCode != 200 &&
+          currentPayload.containsKey('tools') &&
+          (resp.statusCode == 400 || resp.statusCode == 429)) {
+        currentPayload = Map.of(currentPayload)..remove('tools');
+        continue;
+      }
+      break;
     }
 
     if (resp.statusCode != 200) {
@@ -123,6 +142,7 @@ class GeminiService {
   /// Используется и прямыми запросами, и через прокси-воркер.
   static LectureResult parseResponseBody(String body) {
     String rawText;
+    final sources = <String>[];
     try {
       final data = jsonDecode(body) as Map<String, dynamic>;
       final candidates = (data['candidates'] as List?) ?? const [];
@@ -130,14 +150,15 @@ class GeminiService {
         throw GeminiException(
             'Gemini не вернул ответ. Попробуйте ещё раз или измените модель.');
       }
-      final parts =
-          ((candidates.first as Map)['content'] as Map?)?['parts'] as List?;
+      final first = candidates.first as Map;
+      sources.addAll(_extractSources(first['groundingMetadata']));
+      final parts = (first['content'] as Map?)?['parts'] as List?;
       if (parts == null || parts.isEmpty) {
         throw GeminiException('Пустой ответ от Gemini API.');
       }
       rawText = (parts.first as Map)['text']?.toString() ?? '';
       // Если первый кандидат заблокирован — берём finishReason.
-      final finish = (candidates.first as Map)['finishReason']?.toString();
+      final finish = first['finishReason']?.toString();
       if (rawText.trim().isEmpty) {
         throw GeminiException(
             'Gemini вернул пустой ответ (finishReason: $finish). '
@@ -153,6 +174,14 @@ class GeminiService {
       final jsonText = cleanJsonResponse(rawText);
       final parsed = jsonDecode(jsonText) as Map<String, dynamic>;
       result = LectureResult.fromJson(parsed);
+      if (sources.isNotEmpty) {
+        result = LectureResult(
+          title: result.title,
+          cards: result.cards,
+          quiz: result.quiz,
+          sources: sources,
+        );
+      }
       if (result.cards.isEmpty && result.quiz.isEmpty) {
         throw GeminiException('Модель вернула пустой результат.');
       }
@@ -175,7 +204,8 @@ class GeminiService {
       case 400:
         return GeminiException(
             'Ошибка запроса (400). Возможно, выбранная модель недоступна. '
-            '${detail.isNotEmpty ? detail : ''}'.trim());
+                    '${detail.isNotEmpty ? detail : ''}'
+                .trim());
       case 401:
       case 403:
         return GeminiException(
@@ -186,13 +216,168 @@ class GeminiService {
             'Модель "$detail" не найдена. Проверьте название модели '
             'в настройках.');
       case 429:
-        return GeminiException(
-            'Превышен лимит запросов Gemini API. Подождите немного и '
-            'попробуйте снова.');
+        return rateLimitMessage(
+            statusCode: resp.statusCode,
+            body: resp.body,
+            retryAfter: resp.headers['retry-after']);
       default:
-        return GeminiException(
-            'Ошибка сервера Gemini (${resp.statusCode}). '
+        return GeminiException('Ошибка сервера Gemini (${resp.statusCode}). '
             '${detail.isNotEmpty ? detail : 'Попробуйте позже.'}');
     }
+  }
+
+  /// Извлекает источники из groundingMetadata кандидата
+  /// (блоки вида {web: {uri, title}}).
+  static List<String> _extractSources(Object? groundingMetadata) {
+    if (groundingMetadata is! Map) return const [];
+    final chunks = groundingMetadata['groundingChunks'];
+    if (chunks is! List) return const [];
+    final out = <String>[];
+    for (final ch in chunks) {
+      if (ch is! Map) continue;
+      final web = ch['web'];
+      if (web is! Map) continue;
+      final uri = (web['uri'] ?? '').toString();
+      if (uri.isEmpty) continue;
+      final title = (web['title'] ?? '').toString();
+      out.add(title.isNotEmpty ? '$title — $uri' : uri);
+    }
+    return out;
+  }
+
+  /// Понятное сообщение при HTTP 429 / RESOURCE_EXHAUSTED от Gemini API.
+  /// Учитывает Retry-After / retryDelay и распознаёт суточный лимит.
+  static GeminiException rateLimitMessage({
+    required int statusCode,
+    required String body,
+    String? retryAfter,
+  }) {
+    var detail = '';
+    String? retryDelay;
+    try {
+      final data = jsonDecode(body);
+      if (data is Map) {
+        final err = data['error'];
+        if (err is Map) {
+          detail = (err['message'] ?? '').toString();
+          final details = err['details'];
+          if (details is List) {
+            for (final d in details) {
+              if (d is Map) {
+                final rd = d['retryDelay']?.toString();
+                if (rd != null && rd.trim().isNotEmpty) {
+                  retryDelay = rd.trim();
+                }
+              }
+            }
+          }
+        }
+        if (detail.isEmpty) {
+          detail = (data['message'] ?? data['status'] ?? '').toString();
+        }
+      }
+    } catch (_) {}
+    if (detail.isEmpty) detail = body;
+
+    final hay = detail.toLowerCase();
+    final isDaily = hay.contains('per day') ||
+        hay.contains('perday') ||
+        hay.contains('daily') ||
+        hay.contains('generaterequestsperday') ||
+        hay.contains('generatecontentrequestsperday') ||
+        RegExp(r'\brpd\b').hasMatch(hay);
+    if (isDaily) {
+      return GeminiException(
+          'Исчерпан дневной лимит Gemini API. Лимит сбрасывается в '
+          'полночь по тихоокеанскому времени (00:00 PT) — '
+          '${_formatWait(_untilNextPacificMidnight(DateTime.now()))}.');
+    }
+
+    final delayRaw = retryDelay ?? retryAfter;
+    if (delayRaw != null) {
+      final secs = _parseDelaySeconds(delayRaw);
+      if (secs != null && secs > 0) {
+        return GeminiException(
+            'Превышен лимит запросов к Gemini API. Попробуй снова '
+            '${_formatWait(Duration(milliseconds: (secs * 1000).round()))}.');
+      }
+    }
+    return GeminiException(
+        'Превышен лимит Gemini API. Подожди 1 минуту и попробуй снова '
+        '(если ошибка повторится — вероятно, исчерпан дневной лимит, '
+        'он обновляется в 00:00 PT).');
+  }
+
+  /// «через ~30 сек» / «через ~5 мин» / «через ~14 ч 25 мин».
+  static String _formatWait(Duration d) {
+    var secs = d.inSeconds;
+    if (secs < 0) secs = 0;
+    if (secs < 60) return 'через ~$secs сек';
+    if (secs < 3600) return 'через ~${(secs / 60).round()} мин';
+    final h = secs ~/ 3600;
+    final m = (secs % 3600) ~/ 60;
+    return m > 0 ? 'через ~$h ч $m мин' : 'через ~$h ч';
+  }
+
+  /// Парсит retryDelay («31s», «1.5s») или Retry-After (секунды / HTTP-date).
+  static double? _parseDelaySeconds(String raw) {
+    final s = raw.trim();
+    final dur =
+        RegExp(r'^(\d+(?:\.\d+)?)s$', caseSensitive: false).firstMatch(s);
+    if (dur != null) return double.tryParse(dur.group(1)!);
+    final num = double.tryParse(s);
+    if (num != null) return num;
+    final dt = DateTime.tryParse(s);
+    if (dt != null) {
+      final diff = dt.difference(DateTime.now());
+      if (!diff.isNegative) return diff.inSeconds.toDouble();
+    }
+    return null;
+  }
+
+  /// Смещение тихоокеанского времени в часах (-8 PST / -7 PDT).
+  static int _pacificOffsetHours(DateTime utc) => _isPacificDst(utc) ? -7 : -8;
+
+  /// PDT: со второго воскресенья марта 10:00 UTC
+  /// по первое воскресенье ноября 09:00 UTC.
+  static bool _isPacificDst(DateTime utc) {
+    final y = utc.year;
+    final start = DateTime.utc(y, 3, _nthSunday(y, 3, 2), 10);
+    final end = DateTime.utc(y, 11, _nthSunday(y, 11, 1), 9);
+    return !utc.isBefore(start) && utc.isBefore(end);
+  }
+
+  /// День месяца n-го воскресенья (n=1 — первое).
+  static int _nthSunday(int year, int month, int n) {
+    var day = 1;
+    var seen = 0;
+    while (true) {
+      if (DateTime.utc(year, month, day).weekday == DateTime.sunday) {
+        seen++;
+        if (seen == n) return day;
+      }
+      day++;
+    }
+  }
+
+  /// Время до ближайшей полуночи по тихоокеанскому времени (00:00 PT).
+  static Duration _untilNextPacificMidnight(DateTime now) {
+    final nowUtc = now.toUtc();
+    var offset = _pacificOffsetHours(nowUtc);
+    var candidate = _pacificMidnightUtc(nowUtc, offset);
+    // На случай смены DST между «сейчас» и полуночью — пересчёт.
+    final offset2 = _pacificOffsetHours(candidate);
+    if (offset2 != offset) {
+      candidate = _pacificMidnightUtc(nowUtc, offset2);
+    }
+    final diff = candidate.difference(nowUtc);
+    return diff.isNegative ? Duration.zero : diff;
+  }
+
+  /// UTC-момент ближайшей полуночи PT для заданного смещения.
+  static DateTime _pacificMidnightUtc(DateTime nowUtc, int offsetHours) {
+    final ptWall = nowUtc.add(Duration(hours: offsetHours));
+    return DateTime.utc(ptWall.year, ptWall.month, ptWall.day + 1)
+        .subtract(Duration(hours: offsetHours));
   }
 }
