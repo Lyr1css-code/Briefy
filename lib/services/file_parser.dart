@@ -39,7 +39,6 @@ class FileParser {
     final file = await FilePicker.pickFile(
       type: FileType.custom,
       allowedExtensions: allowedExtensions,
-      withData: true,
     );
     if (file == null) return null;
     final ext = (file.extension ??
@@ -51,7 +50,7 @@ class FileParser {
     if (res.text != null) {
       return ParseResult.ok(res.text!,
           fileName: res.fileName,
-          fileSize: file.bytes?.length,
+          fileSize: await file.length(),
           truncated: res.truncated);
     }
     return res;
@@ -74,8 +73,8 @@ class FileParser {
 
   static Future<Uint8List> _bytes(PlatformFile file) async {
     // Единый путь для всех платформ: на Android path может быть null
-    // (content://), на Web path — blob URL. withData:true гарантирует bytes.
-    if (file.bytes != null) return file.bytes!;
+    // (content://), на Web uri — blob: URL; readAsBytes работает везде
+    // (file_picker 13.x читает файл по требованию).
     return file.readAsBytes();
   }
 
