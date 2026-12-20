@@ -1,5 +1,4 @@
 import 'dart:async';
-import 'dart:typed_data';
 
 import 'package:material_ui/material_ui.dart';
 
@@ -26,8 +25,9 @@ class _UploadScreenState extends State<UploadScreen> {
   String? _fileExt;
   int? _fileSize;
   String? _pickedText;
-  Uint8List? _imageBytes;
-  String? _imageMimeType;
+
+  /// Фото страниц лекции в порядке следования (можно переставлять).
+  final List<ParseResult> _images = [];
   int _quizCount = 10;
   bool _loading = false;
   String _status = '';
@@ -50,15 +50,20 @@ class _UploadScreenState extends State<UploadScreen> {
   }
 
   String get _manualText => _textController.text.trim();
-  String get _sourceName =>
-      _fileName ?? (_manualText.isNotEmpty ? 'Вставленный текст' : '');
+  String get _sourceName => _fileName ??
+      (_images.isNotEmpty
+          ? 'Фото конспекта (${_images.length} стр.)'
+          : (_manualText.isNotEmpty ? 'Вставленный текст' : ''));
+
+  /// При фото ручной текст уходит как дополнительный контекст к страницам.
   String get _sourceText =>
-      _isImage ? _manualText : (_pickedText ?? _manualText);
-  bool get _isImage => _imageBytes != null;
+      _images.isNotEmpty ? _manualText : (_pickedText ?? _manualText);
+
+  bool get _hasPhotos => _images.isNotEmpty;
 
   bool get _canAnalyze => !_loading &&
       _sourceName.isNotEmpty &&
-      (_isImage || _sourceText.isNotEmpty);
+      (_hasPhotos || _sourceText.isNotEmpty);
 
   void _startStatusRotation() {
     _statusStep = 0;
@@ -96,16 +101,25 @@ class _UploadScreenState extends State<UploadScreen> {
         return;
       }
       setState(() {
-        _pickedText = res.text;
-        _imageBytes = res.imageBytes;
-        _imageMimeType = res.imageMimeType;
-        _fileName = res.fileName ?? 'Файл';
-        _fileExt = res.fileName != null && res.fileName!.contains('.')
-            ? res.fileName!.split('.').last.toLowerCase()
-            : null;
-        _fileSize = res.fileSize;
-        _truncated = res.truncated;
-        _textController.clear();
+        if (res.isImage) {
+          // Фото добавляем в список страниц; документ/текст сбрасываем.
+          _images.add(res);
+          _pickedText = null;
+          _fileName = null;
+          _fileExt = null;
+          _fileSize = null;
+          _truncated = false;
+        } else {
+          _images.clear();
+          _pickedText = res.text;
+          _fileName = res.fileName ?? 'Файл';
+          _fileExt = res.fileName != null && res.fileName!.contains('.')
+              ? res.fileName!.split('.').last.toLowerCase()
+              : null;
+          _fileSize = res.fileSize;
+          _truncated = res.truncated;
+          _textController.clear();
+        }
         _status = '';
         _error = null;
       });
@@ -115,6 +129,52 @@ class _UploadScreenState extends State<UploadScreen> {
         _status = '';
       });
     }
+  }
+
+  /// Множественный выбор фото — добавляем в конец списка страниц.
+  Future<void> _addPhotos() async {
+    if (_loading) return;
+    setState(() {
+      _error = null;
+      _status = 'Выбираем фото…';
+    });
+    try {
+      final imgs = await FileParser.pickImages();
+      if (!mounted) return;
+      if (imgs.isEmpty) {
+        setState(() => _status = '');
+        return;
+      }
+      setState(() {
+        _images.addAll(imgs);
+        _pickedText = null;
+        _fileName = null;
+        _fileExt = null;
+        _fileSize = null;
+        _truncated = false;
+        _status = '';
+        _error = null;
+      });
+    } catch (e) {
+      setState(() {
+        _error = 'Не удалось выбрать фото: $e';
+        _status = '';
+      });
+    }
+  }
+
+  void _movePhoto(int index, int delta) {
+    final j = index + delta;
+    if (j < 0 || j >= _images.length) return;
+    setState(() {
+      final tmp = _images[index];
+      _images[index] = _images[j];
+      _images[j] = tmp;
+    });
+  }
+
+  void _removePhoto(int index) {
+    setState(() => _images.removeAt(index));
   }
 
   Future<void> _analyze() async {
@@ -138,8 +198,7 @@ class _UploadScreenState extends State<UploadScreen> {
         lectureText: _sourceText,
         sourceName: _sourceName,
         quizCount: _quizCount,
-        imageBytes: _imageBytes,
-        imageMimeType: _imageMimeType,
+        images: List.of(_images),
       );
       if (!mounted) return;
       final saved = SavedLecture(
@@ -195,6 +254,77 @@ class _UploadScreenState extends State<UploadScreen> {
     }
   }
 
+  Widget _photoTile(int index, ThemeData theme) {
+    final img = _images[index];
+    final bytes = img.imageBytes;
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 8),
+      child: Row(
+        children: [
+          Container(
+            width: 26,
+            height: 26,
+            alignment: Alignment.center,
+            decoration: BoxDecoration(
+              color:
+                  theme.colorScheme.primary.withValues(alpha: 0.10),
+              borderRadius: BorderRadius.circular(8),
+            ),
+            child: Text('${index + 1}',
+                style: theme.textTheme.bodySmall?.copyWith(
+                    color: theme.colorScheme.primary,
+                    fontWeight: FontWeight.w700)),
+          ),
+          const SizedBox(width: 8),
+          ClipRRect(
+            borderRadius: BorderRadius.circular(8),
+            child: bytes != null
+                ? Image.memory(bytes,
+                    width: 40, height: 40, fit: BoxFit.cover)
+                : Container(
+                    width: 40,
+                    height: 40,
+                    color: theme.colorScheme.outlineVariant
+                        .withValues(alpha: 0.3)),
+          ),
+          const SizedBox(width: 10),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(img.fileName ?? 'Фото ${index + 1}',
+                    style: theme.textTheme.bodyMedium
+                        ?.copyWith(fontWeight: FontWeight.w600),
+                    overflow: TextOverflow.ellipsis),
+                Text('стр. ${index + 1} · ${_fmtSize(img.fileSize)}',
+                    style: theme.textTheme.bodySmall
+                        ?.copyWith(color: theme.hintColor)),
+              ],
+            ),
+          ),
+          IconButton(
+            icon: const Icon(Icons.arrow_upward, size: 18),
+            visualDensity: VisualDensity.compact,
+            onPressed:
+                index == 0 ? null : () => _movePhoto(index, -1),
+          ),
+          IconButton(
+            icon: const Icon(Icons.arrow_downward, size: 18),
+            visualDensity: VisualDensity.compact,
+            onPressed: index == _images.length - 1
+                ? null
+                : () => _movePhoto(index, 1),
+          ),
+          IconButton(
+            icon: const Icon(Icons.close, size: 18),
+            visualDensity: VisualDensity.compact,
+            onPressed: () => _removePhoto(index),
+          ),
+        ],
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
@@ -237,16 +367,8 @@ class _UploadScreenState extends State<UploadScreen> {
                                 .withValues(alpha: 0.10),
                             borderRadius: BorderRadius.circular(12),
                           ),
-                          child: _imageBytes != null
-                              ? ClipRRect(
-                                  borderRadius: BorderRadius.circular(12),
-                                  child: Image.memory(_imageBytes!,
-                                      width: 44,
-                                      height: 44,
-                                      fit: BoxFit.cover),
-                                )
-                              : Icon(_fileIcon(_fileExt),
-                                  color: theme.colorScheme.primary),
+                          child: Icon(_fileIcon(_fileExt),
+                              color: theme.colorScheme.primary),
                         ),
                         const SizedBox(width: 12),
                         Expanded(
@@ -262,9 +384,7 @@ class _UploadScreenState extends State<UploadScreen> {
                                   if (_fileExt != null)
                                     _fileExt!.toUpperCase(),
                                   _fmtSize(_fileSize),
-                                  if (_isImage)
-                                    'фото · распознает ИИ'
-                                  else if (_pickedText != null)
+                                  if (_pickedText != null)
                                     '${_pickedText!.length} символов',
                                 ].where((s) => s.isNotEmpty).join(' · '),
                                 style: theme.textTheme.bodySmall
@@ -277,8 +397,6 @@ class _UploadScreenState extends State<UploadScreen> {
                           icon: const Icon(Icons.close, size: 18),
                           onPressed: () => setState(() {
                             _pickedText = null;
-                            _imageBytes = null;
-                            _imageMimeType = null;
                             _fileName = null;
                             _fileExt = null;
                             _fileSize = null;
@@ -297,27 +415,83 @@ class _UploadScreenState extends State<UploadScreen> {
                               ?.copyWith(color: Colors.orange.shade700),
                         ),
                       ),
-                    if (_isImage)
-                      Padding(
-                        padding: const EdgeInsets.only(top: 10),
-                        child: Row(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Icon(Icons.info_outline,
-                                size: 14, color: theme.hintColor),
-                            const SizedBox(width: 6),
-                            Expanded(
-                              child: Text(
-                                'Распознавание с фото может работать неточно '
-                                '(особенно для рукописного текста) — '
-                                'рекомендуем проверять термины и формулы.',
-                                style: theme.textTheme.bodySmall
-                                    ?.copyWith(color: theme.hintColor),
-                              ),
-                            ),
-                          ],
-                        ),
+                  ],
+                ],
+              ),
+            ),
+          ),
+          const SizedBox(height: 16),
+          // --- Фото страниц лекции ---
+          Card(
+            child: Padding(
+              padding: const EdgeInsets.all(16),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  Row(
+                    children: [
+                      Icon(Icons.photo_library_outlined,
+                          size: 18, color: theme.colorScheme.primary),
+                      const SizedBox(width: 8),
+                      Expanded(
+                        child: Text('Фото страниц лекции',
+                            style: theme.textTheme.titleSmall),
                       ),
+                      if (_images.isNotEmpty)
+                        Text('${_images.length} стр.',
+                            style: theme.textTheme.bodySmall
+                                ?.copyWith(color: theme.hintColor)),
+                    ],
+                  ),
+                  const SizedBox(height: 10),
+                  if (_images.isEmpty)
+                    OutlinedButton.icon(
+                      onPressed: _loading ? null : _addPhotos,
+                      icon: const Icon(Icons.add_photo_alternate_outlined),
+                      label: const Text('Выбрать фото (.jpg, .png, .webp — '
+                          'можно несколько)'),
+                      style: OutlinedButton.styleFrom(
+                        minimumSize: const Size.fromHeight(48),
+                        side: BorderSide(
+                            color: theme.colorScheme.outlineVariant),
+                        shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(14)),
+                      ),
+                    )
+                  else ...[
+                    for (var i = 0; i < _images.length; i++)
+                      _photoTile(i, theme),
+                    const SizedBox(height: 6),
+                    OutlinedButton.icon(
+                      onPressed: _loading ? null : _addPhotos,
+                      icon: const Icon(Icons.add),
+                      label: const Text('Добавить ещё фото'),
+                      style: OutlinedButton.styleFrom(
+                        minimumSize: const Size.fromHeight(44),
+                        side: BorderSide(
+                            color: theme.colorScheme.outlineVariant),
+                        shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(14)),
+                      ),
+                    ),
+                    const SizedBox(height: 10),
+                    Row(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Icon(Icons.info_outline,
+                            size: 14, color: theme.hintColor),
+                        const SizedBox(width: 6),
+                        Expanded(
+                          child: Text(
+                            'Распознавание с фото может работать неточно '
+                            '(особенно для рукописного текста) — '
+                            'рекомендуем проверять термины и формулы.',
+                            style: theme.textTheme.bodySmall
+                                ?.copyWith(color: theme.hintColor),
+                          ),
+                        ),
+                      ],
+                    ),
                   ],
                 ],
               ),

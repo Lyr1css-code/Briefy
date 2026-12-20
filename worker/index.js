@@ -6,8 +6,13 @@
  *     "provider": "gemini" | "openai",
  *     "model": "имя модели",
  *     "baseUrl": "https://openrouter.ai/api/v1",   // только для openai
- *     "body": { ...upstream request body... }
+ *     "body": { ...upstream request body... },
+ *     "images": [ { "mimeType": "image/jpeg", "data": "<base64>" } ]  // опционально
  *   }
+ *
+ * Если передан `images`, воркер добавляет их в конец user-сообщения
+ * upstream-запроса строго в порядке массива, перед каждым изображением
+ * вставляя текстовую метку «Страница i из N».
  *
  * Подставляет секретный ключ (GEMINI_API_KEY / OPENAI_API_KEY) и
  * проксирует запрос в соответствующий API, возвращая ответ как есть.
@@ -47,7 +52,7 @@ export default {
       return jsonResponse({ error: 'Invalid JSON body' }, 400);
     }
 
-    const { provider, model, baseUrl, body } = payload || {};
+    const { provider, model, baseUrl, body, images } = payload || {};
     if (!provider || !model || !body) {
       return jsonResponse(
         { error: 'Required fields: provider, model, body' },
@@ -83,6 +88,52 @@ export default {
         { error: 'Unknown provider. Use "gemini" or "openai"' },
         400,
       );
+    }
+
+    // Встраиваем фото страниц в upstream-тело: для Gemini — parts
+    // с inline_data, для OpenAI-совместимых — content-массив
+    // с image_url (data URI). Порядок массива = порядок страниц.
+    if (
+      Array.isArray(images) &&
+      images.length > 0 &&
+      body &&
+      typeof body === 'object'
+    ) {
+      const valid = images.filter(
+        (img) => img && img.mimeType && typeof img.data === 'string',
+      );
+      const total = valid.length;
+      if (provider === 'gemini') {
+        if (!Array.isArray(body.contents) || body.contents.length === 0) {
+          body.contents = [{ role: 'user', parts: [] }];
+        }
+        const last = body.contents[body.contents.length - 1];
+        if (!Array.isArray(last.parts)) last.parts = [];
+        valid.forEach((img, i) => {
+          last.parts.push({ text: `Страница ${i + 1} из ${total}.` });
+          last.parts.push({
+            inline_data: { mime_type: img.mimeType, data: img.data },
+          });
+        });
+      } else if (provider === 'openai') {
+        if (!Array.isArray(body.messages) || body.messages.length === 0) {
+          body.messages = [{ role: 'user', content: '' }];
+        }
+        const lastMsg = body.messages[body.messages.length - 1];
+        const content = Array.isArray(lastMsg.content)
+          ? lastMsg.content
+          : [{ type: 'text', text: String(lastMsg.content ?? '') }];
+        lastMsg.content = content;
+        valid.forEach((img, i) => {
+          content.push({ type: 'text', text: `Страница ${i + 1} из ${total}.` });
+          content.push({
+            type: 'image_url',
+            image_url: {
+              url: `data:${img.mimeType};base64,${img.data}`,
+            },
+          });
+        });
+      }
     }
 
     let upstreamResp;
