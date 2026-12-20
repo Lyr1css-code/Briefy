@@ -20,6 +20,7 @@ class ProxyService {
     required String sourceName,
     required int quizCount,
     List<ParseResult> images = const [],
+    bool googleSearch = false,
   }) async {
     final proxy = SettingsStore.proxyUrl.trim();
     if (proxy.isEmpty) {
@@ -35,12 +36,14 @@ class ProxyService {
     }
 
     final model = SettingsStore.effectiveModel(settings);
+    final isGemini = settings.provider == AiProvider.gemini;
     final prompt = buildLecturePrompt(
       sourceName: sourceName,
       lectureText: lectureText,
       quizCount: quizCount,
       style: settings.explainStyle,
       imageSource: hasImage,
+      grounding: isGemini && googleSearch,
     );
 
     // Собираем «upstream»-тело запроса — воркер пересылает его как есть.
@@ -66,6 +69,11 @@ class ProxyService {
           'maxOutputTokens': 8192,
         },
       };
+      if (googleSearch) {
+        upstreamBody['tools'] = [
+          {'google_search': <String, dynamic>{}}
+        ];
+      }
     } else {
       provider = 'openai';
       baseUrl = SettingsStore.effectiveBaseUrl(settings);
@@ -80,47 +88,72 @@ class ProxyService {
     }
 
     final uri = Uri.parse('${proxy.replaceAll(RegExp(r'/+$'), '')}/');
+    final imagesPayload = [
+      for (final img in validImages)
+        {
+          'mimeType': img.imageMimeType,
+          'data': base64Encode(img.imageBytes!),
+        },
+    ];
+
+    Future<http.Response> send(Map<String, dynamic> upBody) => http
+        .post(
+          uri,
+          headers: {'Content-Type': 'application/json'},
+          body: jsonEncode({
+            'provider': provider,
+            'model': model,
+            'baseUrl': baseUrl,
+            'body': upBody,
+            // Страницы фото в порядке списка — воркер вставит их
+            // в upstream-запрос с подписями «Страница i из N».
+            'images': imagesPayload,
+          }),
+        )
+        .timeout(const Duration(seconds: 120));
+
     http.Response resp;
-    try {
-      resp = await http
-          .post(
-            uri,
-            headers: {'Content-Type': 'application/json'},
-            body: jsonEncode({
-              'provider': provider,
-              'model': model,
-              'baseUrl': baseUrl,
-              'body': upstreamBody,
-              // Страницы фото в порядке списка — воркер вставит их
-              // в upstream-запрос с подписями «Страница i из N».
-              'images': [
-                for (final img in validImages)
-                  {
-                    'mimeType': img.imageMimeType,
-                    'data': base64Encode(img.imageBytes!),
-                  },
-              ],
-            }),
-          )
-          .timeout(const Duration(seconds: 120));
-    } on TimeoutException {
-      throw GeminiException(
-          'Сервер не ответил за 120 секунд. Возможно, лекция слишком '
-          'большая — попробуйте файл покороче.',
-          isNetwork: true);
-    } catch (e) {
-      if (isSocketError(e)) {
+    var currentUpstream = upstreamBody;
+    while (true) {
+      try {
+        resp = await send(currentUpstream);
+      } on TimeoutException {
         throw GeminiException(
-            'Нет соединения с интернетом. Проверьте сеть и попробуйте '
-            'ещё раз.',
+            'Сервер не ответил за 120 секунд. Возможно, лекция слишком '
+            'большая — попробуйте файл покороче.',
+            isNetwork: true);
+      } catch (e) {
+        if (isSocketError(e)) {
+          throw GeminiException(
+              'Нет соединения с интернетом. Проверьте сеть и попробуйте '
+              'ещё раз.',
+              isNetwork: true);
+        }
+        throw GeminiException('Ошибка соединения с прокси: $e',
             isNetwork: true);
       }
-      throw GeminiException(
-          'Ошибка соединения с прокси: $e',
-          isNetwork: true);
+
+      // Если ключ/тариф Gemini не поддерживает Google Search (400/429),
+      // делаем один повтор без tools, чтобы разбор не падал.
+      if (resp.statusCode != 200 &&
+          isGemini &&
+          currentUpstream.containsKey('tools') &&
+          (resp.statusCode == 400 || resp.statusCode == 429)) {
+        currentUpstream = Map.of(currentUpstream)..remove('tools');
+        continue;
+      }
+      break;
     }
 
     if (resp.statusCode != 200) {
+      if (isGemini &&
+          (resp.statusCode == 429 ||
+              resp.body.contains('RESOURCE_EXHAUSTED'))) {
+        throw GeminiService.rateLimitMessage(
+            statusCode: resp.statusCode,
+            body: resp.body,
+            retryAfter: resp.headers['retry-after']);
+      }
       String detail = '';
       try {
         final data = jsonDecode(resp.body);
@@ -128,8 +161,7 @@ class ProxyService {
             ? (data['error']?.toString() ?? data['message']?.toString() ?? '')
             : '';
       } catch (_) {}
-      throw GeminiException(
-          'Ошибка прокси-сервера (${resp.statusCode}). '
+      throw GeminiException('Ошибка прокси-сервера (${resp.statusCode}). '
           '${detail.isNotEmpty ? detail : 'Попробуйте позже.'}');
     }
 

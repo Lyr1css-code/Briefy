@@ -29,6 +29,7 @@ class _UploadScreenState extends State<UploadScreen> {
   /// Фото страниц лекции в порядке следования (можно переставлять).
   final List<ParseResult> _images = [];
   int _quizCount = 10;
+  late bool _googleSearch;
   bool _loading = false;
   String _status = '';
   String? _error;
@@ -43,6 +44,12 @@ class _UploadScreenState extends State<UploadScreen> {
   ];
 
   @override
+  void initState() {
+    super.initState();
+    _googleSearch = widget.settings.googleSearch;
+  }
+
+  @override
   void dispose() {
     _textController.dispose();
     _statusTimer?.cancel();
@@ -50,7 +57,8 @@ class _UploadScreenState extends State<UploadScreen> {
   }
 
   String get _manualText => _textController.text.trim();
-  String get _sourceName => _fileName ??
+  String get _sourceName =>
+      _fileName ??
       (_images.isNotEmpty
           ? 'Фото конспекта (${_images.length} стр.)'
           : (_manualText.isNotEmpty ? 'Вставленный текст' : ''));
@@ -61,7 +69,8 @@ class _UploadScreenState extends State<UploadScreen> {
 
   bool get _hasPhotos => _images.isNotEmpty;
 
-  bool get _canAnalyze => !_loading &&
+  bool get _canAnalyze =>
+      !_loading &&
       _sourceName.isNotEmpty &&
       (_hasPhotos || _sourceText.isNotEmpty);
 
@@ -199,6 +208,7 @@ class _UploadScreenState extends State<UploadScreen> {
         sourceName: _sourceName,
         quizCount: _quizCount,
         images: List.of(_images),
+        googleSearch: _googleSearch,
       );
       if (!mounted) return;
       final saved = SavedLecture(
@@ -266,8 +276,7 @@ class _UploadScreenState extends State<UploadScreen> {
             height: 26,
             alignment: Alignment.center,
             decoration: BoxDecoration(
-              color:
-                  theme.colorScheme.primary.withValues(alpha: 0.10),
+              color: theme.colorScheme.primary.withValues(alpha: 0.10),
               borderRadius: BorderRadius.circular(8),
             ),
             child: Text('${index + 1}',
@@ -279,8 +288,7 @@ class _UploadScreenState extends State<UploadScreen> {
           ClipRRect(
             borderRadius: BorderRadius.circular(8),
             child: bytes != null
-                ? Image.memory(bytes,
-                    width: 40, height: 40, fit: BoxFit.cover)
+                ? Image.memory(bytes, width: 40, height: 40, fit: BoxFit.cover)
                 : Container(
                     width: 40,
                     height: 40,
@@ -305,15 +313,13 @@ class _UploadScreenState extends State<UploadScreen> {
           IconButton(
             icon: const Icon(Icons.arrow_upward, size: 18),
             visualDensity: VisualDensity.compact,
-            onPressed:
-                index == 0 ? null : () => _movePhoto(index, -1),
+            onPressed: index == 0 ? null : () => _movePhoto(index, -1),
           ),
           IconButton(
             icon: const Icon(Icons.arrow_downward, size: 18),
             visualDensity: VisualDensity.compact,
-            onPressed: index == _images.length - 1
-                ? null
-                : () => _movePhoto(index, 1),
+            onPressed:
+                index == _images.length - 1 ? null : () => _movePhoto(index, 1),
           ),
           IconButton(
             icon: const Icon(Icons.close, size: 18),
@@ -381,8 +387,7 @@ class _UploadScreenState extends State<UploadScreen> {
                                   overflow: TextOverflow.ellipsis),
                               Text(
                                 [
-                                  if (_fileExt != null)
-                                    _fileExt!.toUpperCase(),
+                                  if (_fileExt != null) _fileExt!.toUpperCase(),
                                   _fmtSize(_fileSize),
                                   if (_pickedText != null)
                                     '${_pickedText!.length} символов',
@@ -452,8 +457,8 @@ class _UploadScreenState extends State<UploadScreen> {
                           'можно несколько)'),
                       style: OutlinedButton.styleFrom(
                         minimumSize: const Size.fromHeight(48),
-                        side: BorderSide(
-                            color: theme.colorScheme.outlineVariant),
+                        side:
+                            BorderSide(color: theme.colorScheme.outlineVariant),
                         shape: RoundedRectangleBorder(
                             borderRadius: BorderRadius.circular(14)),
                       ),
@@ -468,8 +473,8 @@ class _UploadScreenState extends State<UploadScreen> {
                       label: const Text('Добавить ещё фото'),
                       style: OutlinedButton.styleFrom(
                         minimumSize: const Size.fromHeight(44),
-                        side: BorderSide(
-                            color: theme.colorScheme.outlineVariant),
+                        side:
+                            BorderSide(color: theme.colorScheme.outlineVariant),
                         shape: RoundedRectangleBorder(
                             borderRadius: BorderRadius.circular(14)),
                       ),
@@ -521,6 +526,30 @@ class _UploadScreenState extends State<UploadScreen> {
             ),
           ),
           const SizedBox(height: 20),
+          // --- Сверка фактов с интернетом (только Gemini) ---
+          if (widget.settings.provider == AiProvider.gemini)
+            Card(
+              child: SwitchListTile(
+                value: _googleSearch,
+                onChanged: _loading
+                    ? null
+                    : (v) {
+                        setState(() => _googleSearch = v);
+                        unawaited(SettingsStore()
+                            .save(widget.settings.copyWith(googleSearch: v)));
+                      },
+                secondary: Icon(Icons.travel_explore_outlined,
+                    color: theme.colorScheme.primary),
+                title: const Text('Сверять факты с интернетом '
+                    '(Google Search)'),
+                subtitle: const Text(
+                    'Gemini проверит термины, даты и формулы через поиск. '
+                    'Если лимит не позволяет — повторит без сверки.'),
+                contentPadding: const EdgeInsets.symmetric(horizontal: 16),
+              ),
+            ),
+          if (widget.settings.provider == AiProvider.gemini)
+            const SizedBox(height: 20),
           // --- Выбор числа вопросов ---
           Card(
             child: Padding(

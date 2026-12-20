@@ -24,6 +24,45 @@ class _CardsScreenState extends State<CardsScreen> {
     super.dispose();
   }
 
+  /// Блок «Источники проверки» — groundingMetadata от Google Search.
+  Widget _sourcesBlock(BuildContext context) {
+    final theme = Theme.of(context);
+    final sources = widget.lecture.result.sources;
+    return Container(
+      width: double.infinity,
+      padding: const EdgeInsets.all(14),
+      decoration: BoxDecoration(
+        color: theme.colorScheme.surfaceContainerHighest.withValues(alpha: 0.4),
+        borderRadius: BorderRadius.circular(12),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Icon(Icons.travel_explore_outlined,
+                  size: 16, color: theme.hintColor),
+              const SizedBox(width: 6),
+              Text('Источники проверки',
+                  style: theme.textTheme.labelMedium?.copyWith(
+                      color: theme.hintColor,
+                      fontWeight: FontWeight.w700,
+                      letterSpacing: 0.5)),
+            ],
+          ),
+          const SizedBox(height: 8),
+          for (final s in sources)
+            Padding(
+              padding: const EdgeInsets.only(bottom: 4),
+              child: Text('• $s',
+                  style: theme.textTheme.bodySmall
+                      ?.copyWith(color: theme.hintColor, height: 1.4)),
+            ),
+        ],
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final cards = widget.lecture.result.cards;
@@ -128,6 +167,11 @@ class _CardsScreenState extends State<CardsScreen> {
                           ],
                         ),
                       ),
+                      if (i == total - 1 &&
+                          widget.lecture.result.sources.isNotEmpty) ...[
+                        const SizedBox(height: 14),
+                        _sourcesBlock(context),
+                      ],
                     ],
                   ),
                 );

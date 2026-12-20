@@ -62,10 +62,14 @@ class LectureResult {
   final List<SummaryCard> cards;
   final List<QuizQuestion> quiz;
 
+  /// Источники из groundingMetadata (Google Search) — «название — url».
+  final List<String> sources;
+
   const LectureResult({
     required this.title,
     required this.cards,
     required this.quiz,
+    this.sources = const [],
   });
 
   factory LectureResult.fromJson(Map<String, dynamic> json) {
@@ -81,6 +85,9 @@ class LectureResult {
       title: (json['title'] ?? 'Лекция').toString(),
       cards: cards,
       quiz: quiz,
+      sources: ((json['sources'] as List?) ?? const [])
+          .map((e) => e.toString())
+          .toList(),
     );
   }
 
@@ -88,6 +95,7 @@ class LectureResult {
         'title': title,
         'summary_cards': cards.map((c) => c.toJson()).toList(),
         'quiz': quiz.map((q) => q.toJson()).toList(),
+        'sources': sources,
       };
 }
 
@@ -117,9 +125,8 @@ class Folder {
       id: (json['id'] ?? '').toString(),
       name: (json['name'] ?? 'Папка').toString(),
       color: (json['color'] as num?)?.toInt() ?? 0xFF6C5CE7,
-      createdAt:
-          DateTime.tryParse((json['created_at'] ?? '').toString()) ??
-              DateTime.now(),
+      createdAt: DateTime.tryParse((json['created_at'] ?? '').toString()) ??
+          DateTime.now(),
     );
   }
 }
@@ -158,9 +165,8 @@ class SavedLecture {
       folderId: (json['folder_id'] as String?)?.isEmpty == true
           ? null
           : (json['folder_id'] as String?),
-      createdAt:
-          DateTime.tryParse((json['created_at'] ?? '').toString()) ??
-              DateTime.now(),
+      createdAt: DateTime.tryParse((json['created_at'] ?? '').toString()) ??
+          DateTime.now(),
       result: LectureResult.fromJson(
           (json['result'] as Map<String, dynamic>?) ?? const {}),
       lastScorePercent: (json['last_score_percent'] as num?)?.toInt(),
