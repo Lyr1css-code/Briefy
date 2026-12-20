@@ -6,6 +6,8 @@ import 'package:flutter/foundation.dart';
 import 'package:pdfrx/pdfrx.dart';
 import 'package:xml/xml.dart';
 
+import 'image_compress.dart';
+
 /// Максимум символов текста, отправляемого в API.
 const int maxTextLength = 100000;
 
@@ -206,10 +208,13 @@ class FileParser {
         'webp' => 'image/webp',
         _ => 'image/jpeg',
       };
+      // Камерные фото весят мегабайты и ломают лимит payload у прокси —
+      // перед отправкой бережно сжимаем (EXIF-ориентация запекается).
+      final compressed = await ImageCompressor.compress(bytes, mime);
       return ParseResult.ok('',
           fileName: file.name,
-          imageBytes: bytes,
-          imageMimeType: mime);
+          imageBytes: compressed.bytes,
+          imageMimeType: compressed.mimeType);
     } catch (e) {
       return ParseResult.error(ParseErrorKind.empty,
           'Не удалось прочитать изображение: $e');
