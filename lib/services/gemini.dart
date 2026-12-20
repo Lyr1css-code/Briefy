@@ -1,6 +1,5 @@
 import 'dart:async';
 import 'dart:convert';
-import 'dart:typed_data';
 
 import 'package:http/http.dart' as http;
 
@@ -32,19 +31,22 @@ class GeminiService {
     required String sourceName,
     required int quizCount,
     required ExplainStyle style,
-    Uint8List? imageBytes,
-    String? imageMimeType,
+    List<ParseResult> images = const [],
   }) async {
     if (apiKey.isEmpty) {
       throw GeminiException(
           'Не задан Gemini API Key. Откройте настройки и введите ключ '
           '(или соберите приложение с --dart-define=GEMINI_API_KEY=...).');
     }
-    if (lectureText.trim().isEmpty && imageBytes == null) {
+    final validImages = [
+      for (final img in images)
+        if (img.imageBytes != null && img.imageMimeType != null) img,
+    ];
+    final hasImage = validImages.isNotEmpty;
+    if (lectureText.trim().isEmpty && !hasImage) {
       throw GeminiException('Текст лекции пуст — нечего разбирать.');
     }
 
-    final hasImage = imageBytes != null && imageMimeType != null;
     final prompt = buildLecturePrompt(
       sourceName: sourceName,
       lectureText: lectureText,
@@ -53,15 +55,18 @@ class GeminiService {
       imageSource: hasImage,
     );
 
+    // Страницы идут строго в порядке списка: текст-метка + inline_data.
     final parts = <Map<String, dynamic>>[
       {'text': prompt},
-      if (hasImage)
+      for (var i = 0; i < validImages.length; i++) ...[
+        {'text': 'Страница ${i + 1} из ${validImages.length}.'},
         {
           'inline_data': {
-            'mime_type': imageMimeType,
-            'data': base64Encode(imageBytes),
+            'mime_type': validImages[i].imageMimeType,
+            'data': base64Encode(validImages[i].imageBytes!),
           }
         },
+      ],
     ];
 
     final uri = Uri.parse('$_baseUrl/$model:generateContent?key=$apiKey');

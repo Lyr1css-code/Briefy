@@ -1,6 +1,5 @@
 import 'dart:async';
 import 'dart:convert';
-import 'dart:typed_data';
 
 import 'package:http/http.dart' as http;
 
@@ -21,8 +20,7 @@ class OpenAiService {
     required String sourceName,
     required int quizCount,
     required ExplainStyle style,
-    Uint8List? imageBytes,
-    String? imageMimeType,
+    List<ParseResult> images = const [],
   }) async {
     if (apiKey.isEmpty) {
       throw GeminiException(
@@ -30,13 +28,17 @@ class OpenAiService {
           'настройки и введите ключ (или соберите приложение с '
           '--dart-define=OPENAI_API_KEY=...).');
     }
-    if (lectureText.trim().isEmpty && imageBytes == null) {
+    final validImages = [
+      for (final img in images)
+        if (img.imageBytes != null && img.imageMimeType != null) img,
+    ];
+    final hasImage = validImages.isNotEmpty;
+    if (lectureText.trim().isEmpty && !hasImage) {
       throw GeminiException('Текст лекции пуст — нечего разбирать.');
     }
 
     final base = baseUrl.trim().replaceAll(RegExp(r'/+$'), '');
     final uri = Uri.parse('$base/chat/completions');
-    final hasImage = imageBytes != null && imageMimeType != null;
     final prompt = buildLecturePrompt(
       sourceName: sourceName,
       lectureText: lectureText,
@@ -45,17 +47,24 @@ class OpenAiService {
       imageSource: hasImage,
     );
 
-    // Для фото используем vision-формат content (data URI с base64).
-    final content = hasImage
+    // Для фото используем vision-формат content (data URI с base64),
+    // страницы — строго в порядке списка с текстовой меткой.
+    final Object content = hasImage
         ? [
             {'type': 'text', 'text': prompt},
-            {
-              'type': 'image_url',
-              'image_url': {
-                'url':
-                    'data:$imageMimeType;base64,${base64Encode(imageBytes)}'
-              }
-            },
+            for (var i = 0; i < validImages.length; i++) ...[
+              {
+                'type': 'text',
+                'text': 'Страница ${i + 1} из ${validImages.length}.'
+              },
+              {
+                'type': 'image_url',
+                'image_url': {
+                  'url':
+                      'data:${validImages[i].imageMimeType};base64,${base64Encode(validImages[i].imageBytes!)}'
+                }
+              },
+            ],
           ]
         : prompt;
 

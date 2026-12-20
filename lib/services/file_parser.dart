@@ -74,6 +74,34 @@ class FileParser {
     return res;
   }
 
+  /// Множественный выбор фото (jpg/png/webp) — страницы лекции.
+  /// Порядок в результате = порядок выбора в системном диалоге;
+  /// UI позволяет менять его вручную перед отправкой.
+  static Future<List<ParseResult>> pickImages() async {
+    final files = await FilePicker.pickFiles(
+      type: FileType.custom,
+      allowedExtensions: _imageExtensions.toList(),
+    );
+    final results = <ParseResult>[];
+    for (final file in files) {
+      final ext = (file.extension ??
+              (file.name.contains('.')
+                  ? file.name.split('.').last
+                  : ''))
+          .toLowerCase();
+      if (!_imageExtensions.contains(ext)) continue;
+      final res = await parse(ext, file);
+      if (res.isImage) {
+        results.add(ParseResult.ok('',
+            fileName: res.fileName,
+            fileSize: await file.length(),
+            imageBytes: res.imageBytes,
+            imageMimeType: res.imageMimeType));
+      }
+    }
+    return results;
+  }
+
   static Future<ParseResult> parse(String ext, PlatformFile file) async {
     switch (ext) {
       case 'txt':
