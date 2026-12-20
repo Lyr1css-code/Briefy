@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:typed_data';
 
 import 'package:material_ui/material_ui.dart';
 
@@ -25,6 +26,8 @@ class _UploadScreenState extends State<UploadScreen> {
   String? _fileExt;
   int? _fileSize;
   String? _pickedText;
+  Uint8List? _imageBytes;
+  String? _imageMimeType;
   int _quizCount = 10;
   bool _loading = false;
   String _status = '';
@@ -49,10 +52,13 @@ class _UploadScreenState extends State<UploadScreen> {
   String get _manualText => _textController.text.trim();
   String get _sourceName =>
       _fileName ?? (_manualText.isNotEmpty ? 'Вставленный текст' : '');
-  String get _sourceText => (_pickedText ?? _manualText);
+  String get _sourceText =>
+      _isImage ? _manualText : (_pickedText ?? _manualText);
+  bool get _isImage => _imageBytes != null;
 
-  bool get _canAnalyze =>
-      !_loading && _sourceText.isNotEmpty && _sourceName.isNotEmpty;
+  bool get _canAnalyze => !_loading &&
+      _sourceName.isNotEmpty &&
+      (_isImage || _sourceText.isNotEmpty);
 
   void _startStatusRotation() {
     _statusStep = 0;
@@ -91,6 +97,8 @@ class _UploadScreenState extends State<UploadScreen> {
       }
       setState(() {
         _pickedText = res.text;
+        _imageBytes = res.imageBytes;
+        _imageMimeType = res.imageMimeType;
         _fileName = res.fileName ?? 'Файл';
         _fileExt = res.fileName != null && res.fileName!.contains('.')
             ? res.fileName!.split('.').last.toLowerCase()
@@ -130,6 +138,8 @@ class _UploadScreenState extends State<UploadScreen> {
         lectureText: _sourceText,
         sourceName: _sourceName,
         quizCount: _quizCount,
+        imageBytes: _imageBytes,
+        imageMimeType: _imageMimeType,
       );
       if (!mounted) return;
       final saved = SavedLecture(
@@ -175,6 +185,11 @@ class _UploadScreenState extends State<UploadScreen> {
         return Icons.article_outlined;
       case 'txt':
         return Icons.notes_outlined;
+      case 'jpg':
+      case 'jpeg':
+      case 'png':
+      case 'webp':
+        return Icons.image_outlined;
       default:
         return Icons.description_outlined;
     }
@@ -199,7 +214,8 @@ class _UploadScreenState extends State<UploadScreen> {
                   OutlinedButton.icon(
                     onPressed: _loading ? null : _pickFile,
                     icon: const Icon(Icons.upload_file_outlined),
-                    label: const Text('Выбрать файл (.txt, .pdf, .docx)'),
+                    label: const Text('Выбрать файл или фото (.txt, .pdf, '
+                        '.docx, .jpg, .png, .webp)'),
                     style: OutlinedButton.styleFrom(
                       minimumSize: const Size.fromHeight(52),
                       side: BorderSide(color: theme.colorScheme.outlineVariant),
@@ -221,8 +237,16 @@ class _UploadScreenState extends State<UploadScreen> {
                                 .withValues(alpha: 0.10),
                             borderRadius: BorderRadius.circular(12),
                           ),
-                          child: Icon(_fileIcon(_fileExt),
-                              color: theme.colorScheme.primary),
+                          child: _imageBytes != null
+                              ? ClipRRect(
+                                  borderRadius: BorderRadius.circular(12),
+                                  child: Image.memory(_imageBytes!,
+                                      width: 44,
+                                      height: 44,
+                                      fit: BoxFit.cover),
+                                )
+                              : Icon(_fileIcon(_fileExt),
+                                  color: theme.colorScheme.primary),
                         ),
                         const SizedBox(width: 12),
                         Expanded(
@@ -235,9 +259,13 @@ class _UploadScreenState extends State<UploadScreen> {
                                   overflow: TextOverflow.ellipsis),
                               Text(
                                 [
-                                  if (_fileExt != null) _fileExt!.toUpperCase(),
+                                  if (_fileExt != null)
+                                    _fileExt!.toUpperCase(),
                                   _fmtSize(_fileSize),
-                                  '${_pickedText!.length} символов',
+                                  if (_isImage)
+                                    'фото · распознает ИИ'
+                                  else if (_pickedText != null)
+                                    '${_pickedText!.length} символов',
                                 ].where((s) => s.isNotEmpty).join(' · '),
                                 style: theme.textTheme.bodySmall
                                     ?.copyWith(color: theme.hintColor),
@@ -249,6 +277,8 @@ class _UploadScreenState extends State<UploadScreen> {
                           icon: const Icon(Icons.close, size: 18),
                           onPressed: () => setState(() {
                             _pickedText = null;
+                            _imageBytes = null;
+                            _imageMimeType = null;
                             _fileName = null;
                             _fileExt = null;
                             _fileSize = null;
@@ -265,6 +295,27 @@ class _UploadScreenState extends State<UploadScreen> {
                           'хватит для качественного разбора.',
                           style: theme.textTheme.bodySmall
                               ?.copyWith(color: Colors.orange.shade700),
+                        ),
+                      ),
+                    if (_isImage)
+                      Padding(
+                        padding: const EdgeInsets.only(top: 10),
+                        child: Row(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Icon(Icons.info_outline,
+                                size: 14, color: theme.hintColor),
+                            const SizedBox(width: 6),
+                            Expanded(
+                              child: Text(
+                                'Распознавание с фото может работать неточно '
+                                '(особенно для рукописного текста) — '
+                                'рекомендуем проверять термины и формулы.',
+                                style: theme.textTheme.bodySmall
+                                    ?.copyWith(color: theme.hintColor),
+                              ),
+                            ),
+                          ],
                         ),
                       ),
                   ],

@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'dart:convert';
+import 'dart:typed_data';
 
 import 'package:http/http.dart' as http;
 
@@ -20,6 +21,8 @@ class OpenAiService {
     required String sourceName,
     required int quizCount,
     required ExplainStyle style,
+    Uint8List? imageBytes,
+    String? imageMimeType,
   }) async {
     if (apiKey.isEmpty) {
       throw GeminiException(
@@ -27,23 +30,39 @@ class OpenAiService {
           'настройки и введите ключ (или соберите приложение с '
           '--dart-define=OPENAI_API_KEY=...).');
     }
-    if (lectureText.trim().isEmpty) {
+    if (lectureText.trim().isEmpty && imageBytes == null) {
       throw GeminiException('Текст лекции пуст — нечего разбирать.');
     }
 
     final base = baseUrl.trim().replaceAll(RegExp(r'/+$'), '');
     final uri = Uri.parse('$base/chat/completions');
+    final hasImage = imageBytes != null && imageMimeType != null;
     final prompt = buildLecturePrompt(
       sourceName: sourceName,
       lectureText: lectureText,
       quizCount: quizCount,
       style: style,
+      imageSource: hasImage,
     );
+
+    // Для фото используем vision-формат content (data URI с base64).
+    final content = hasImage
+        ? [
+            {'type': 'text', 'text': prompt},
+            {
+              'type': 'image_url',
+              'image_url': {
+                'url':
+                    'data:$imageMimeType;base64,${base64Encode(imageBytes)}'
+              }
+            },
+          ]
+        : prompt;
 
     final body = jsonEncode({
       'model': model,
       'messages': [
-        {'role': 'user', 'content': prompt}
+        {'role': 'user', 'content': content}
       ],
       'temperature': 0.7,
       'response_format': {'type': 'json_object'},

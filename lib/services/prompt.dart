@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import '../storage.dart';
 import 'file_parser.dart';
 
@@ -27,24 +29,40 @@ int targetCardCount(int textLength) {
 }
 
 /// Общий промпт для обоих провайдеров.
+/// [imageSource] — true, когда лекция передана фото (inline_data):
+/// тогда текст на изображении читает сама модель (OCR).
 String buildLecturePrompt({
   required String sourceName,
   required String lectureText,
   required int quizCount,
   required ExplainStyle style,
+  bool imageSource = false,
 }) {
   final truncatedNote = lectureText.length >= maxTextLength
       ? '\n\n(Текст обрезан до первых $maxTextLength символов.)'
       : '';
-  final cardCount = targetCardCount(lectureText.length);
+  final cardCount =
+      targetCardCount(math.max(lectureText.length, imageSource ? 8000 : 0));
+  final extraText = lectureText.trim().isEmpty
+      ? ''
+      : '\n\nДополнительный текст к изображению:\n"""\n$lectureText\n"""';
+  final sourceBlock = imageSource
+      ? '''Изображение с текстом лекции/конспекта/слайдов приложено к этому сообщению.
+
+Внимательно прочитай весь текст с изображения (печатный или
+рукописный). Если какое-то слово или фрагмент неразборчивы, восстанови
+наиболее вероятный вариант по смыслу и контексту лекции — не пропускай
+и не оставляй пустое место, а сомнительные восстановленные
+слова/фрагменты помечай знаком [?] (например: `хлорофилл [?]`).$extraText'''
+      : '''Ниже — текст лекции/конспекта:
+"""
+$lectureText
+"""''';
   return '''Ты — ассистент, который помогает первокурсникам быстро и точно осваивать учебный материал.
 
 Источник: "$sourceName".$truncatedNote
 
-Ниже — текст лекции/конспекта:
-"""
-$lectureText
-"""
+$sourceBlock
 
 Задача:
 1. Выдели САМУЮ ВАЖНУЮ теорию без воды — то, что реально нужно знать и понимать.
