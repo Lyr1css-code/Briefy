@@ -217,6 +217,30 @@ class HistoryStore {
     await _saveAll(items);
   }
 
+  Future<void> rename(String id, String title) async {
+    final items = await loadAll();
+    for (final l in items) {
+      if (l.id == id) {
+        l.title = title;
+        break;
+      }
+    }
+    await _saveAll(items);
+  }
+
+  /// Отвязывает все лекции от папки (папка удалена → «Без папки»).
+  Future<void> clearFolder(String folderId) async {
+    final items = await loadAll();
+    var changed = false;
+    for (final l in items) {
+      if (l.folderId == folderId) {
+        l.folderId = null;
+        changed = true;
+      }
+    }
+    if (changed) await _saveAll(items);
+  }
+
   Future<void> delete(String id) async {
     final items = await loadAll();
     items.removeWhere((e) => e.id == id);
@@ -226,5 +250,66 @@ class HistoryStore {
   Future<void> clearAll() async {
     final prefs = await SharedPreferences.getInstance();
     await prefs.remove(_kHistory);
+  }
+}
+
+/// Локальное хранилище папок-предметов (shared_preferences, JSON).
+class FolderStore {
+  static const _kFolders = 'lecture_folders';
+
+  Future<List<Folder>> loadAll() async {
+    final prefs = await SharedPreferences.getInstance();
+    final raw = prefs.getString(_kFolders);
+    if (raw == null || raw.isEmpty) return [];
+    try {
+      final list = jsonDecode(raw) as List;
+      return list
+          .whereType<Map<String, dynamic>>()
+          .map(Folder.fromJson)
+          .toList();
+    } catch (_) {
+      return [];
+    }
+  }
+
+  Future<void> _saveAll(List<Folder> items) async {
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setString(
+        _kFolders, jsonEncode(items.map((e) => e.toJson()).toList()));
+  }
+
+  Future<void> add(Folder folder) async {
+    final items = await loadAll();
+    items.removeWhere((e) => e.id == folder.id);
+    items.add(folder);
+    await _saveAll(items);
+  }
+
+  Future<void> rename(String id, String name) async {
+    final items = await loadAll();
+    for (final f in items) {
+      if (f.id == id) {
+        f.name = name;
+        break;
+      }
+    }
+    await _saveAll(items);
+  }
+
+  Future<void> updateColor(String id, int color) async {
+    final items = await loadAll();
+    for (final f in items) {
+      if (f.id == id) {
+        f.color = color;
+        break;
+      }
+    }
+    await _saveAll(items);
+  }
+
+  Future<void> delete(String id) async {
+    final items = await loadAll();
+    items.removeWhere((e) => e.id == id);
+    await _saveAll(items);
   }
 }

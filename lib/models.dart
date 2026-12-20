@@ -91,10 +91,44 @@ class LectureResult {
       };
 }
 
+/// Папка-предмет для группировки лекций.
+class Folder {
+  final String id;
+  String name;
+  int color; // значение Color в ARGB
+  final DateTime createdAt;
+
+  Folder({
+    required this.id,
+    required this.name,
+    required this.color,
+    required this.createdAt,
+  });
+
+  Map<String, dynamic> toJson() => {
+        'id': id,
+        'name': name,
+        'color': color,
+        'created_at': createdAt.toIso8601String(),
+      };
+
+  factory Folder.fromJson(Map<String, dynamic> json) {
+    return Folder(
+      id: (json['id'] ?? '').toString(),
+      name: (json['name'] ?? 'Папка').toString(),
+      color: (json['color'] as num?)?.toInt() ?? 0xFF6C5CE7,
+      createdAt:
+          DateTime.tryParse((json['created_at'] ?? '').toString()) ??
+              DateTime.now(),
+    );
+  }
+}
+
 /// Сохранённая в истории лекция.
 class SavedLecture {
   final String id;
-  final String title;
+  String title;
+  String? folderId; // null = «Без папки»
   final DateTime createdAt;
   final LectureResult result;
   int? lastScorePercent;
@@ -102,6 +136,7 @@ class SavedLecture {
   SavedLecture({
     required this.id,
     required this.title,
+    this.folderId,
     required this.createdAt,
     required this.result,
     this.lastScorePercent,
@@ -110,6 +145,7 @@ class SavedLecture {
   Map<String, dynamic> toJson() => {
         'id': id,
         'title': title,
+        'folder_id': folderId,
         'created_at': createdAt.toIso8601String(),
         'result': result.toJson(),
         'last_score_percent': lastScorePercent,
@@ -119,6 +155,9 @@ class SavedLecture {
     return SavedLecture(
       id: (json['id'] ?? '').toString(),
       title: (json['title'] ?? 'Лекция').toString(),
+      folderId: (json['folder_id'] as String?)?.isEmpty == true
+          ? null
+          : (json['folder_id'] as String?),
       createdAt:
           DateTime.tryParse((json['created_at'] ?? '').toString()) ??
               DateTime.now(),
