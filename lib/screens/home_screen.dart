@@ -1,9 +1,14 @@
 import 'package:material_ui/material_ui.dart';
+import 'package:package_info_plus/package_info_plus.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
+import '../data/changelog.dart';
 import '../models.dart';
 import '../services/update_flow.dart';
 import '../storage.dart';
+import '../widgets/help_sheet.dart';
 import '../widgets/lecture_tile.dart';
+import '../widgets/whats_new.dart';
 import 'cards_screen.dart';
 import 'folder_screen.dart';
 import 'quiz_screen.dart';
@@ -41,10 +46,48 @@ class _HomeScreenState extends State<HomeScreen> {
   void initState() {
     super.initState();
     _reload();
-    // Тихая проверка обновлений при запуске.
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (mounted) runUpdateCheck(context, silent: true);
+    // Тихая проверка обновлений при запуске, затем онбординг/«Что нового».
+    WidgetsBinding.instance.addPostFrameCallback((_) async {
+      if (!mounted) return;
+      await runUpdateCheck(context, silent: true);
+      if (!mounted) return;
+      await _runFirstLaunchFlow();
     });
+  }
+
+  /// Мини-обучение при первом запуске и единоразовое окно «Что нового»
+  /// после обновления версии.
+  Future<void> _runFirstLaunchFlow() async {
+    final prefs = await SharedPreferences.getInstance();
+    String version;
+    try {
+      version = (await PackageInfo.fromPlatform()).version;
+    } catch (_) {
+      version = changelog.first.version;
+    }
+    final seen = prefs.getBool('onboarding_seen') ?? false;
+    final lastVersion = prefs.getString('last_seen_version');
+
+    if (!seen) {
+      // Совсем новый пользователь: показываем только мини-обучение
+      // и молча фиксируем текущую версию.
+      await prefs.setBool('onboarding_seen', true);
+      await prefs.setString('last_seen_version', version);
+      if (mounted) await showHelpSheet(context);
+      return;
+    }
+
+    if (lastVersion != null && lastVersion != version) {
+      // Обновление после пройденного онбординга — окно «Что нового».
+      await prefs.setString('last_seen_version', version);
+      if (mounted) await showWhatsNewDialog(context, version);
+      return;
+    }
+
+    // Онбординг пройден, версия неизвестна — просто фиксируем её.
+    if (lastVersion == null) {
+      await prefs.setString('last_seen_version', version);
+    }
   }
 
   void _reload() {
@@ -68,6 +111,11 @@ class _HomeScreenState extends State<HomeScreen> {
               ],
             ),
             actions: [
+              IconButton(
+                icon: const Icon(Icons.help_outline),
+                tooltip: 'Как это работает',
+                onPressed: () => showHelpSheet(context),
+              ),
               IconButton(
                 icon: const Icon(Icons.settings_outlined),
                 onPressed: widget.onOpenSettings,
