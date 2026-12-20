@@ -1,69 +1,116 @@
 <div align="center">
 
-# 📚 Briefy
+# 📚 Briefy (Lecture Tutor)
 
-**Разбирай лекции в карточки теории и интерактивные тесты — прямо с телефона.**
+**AI-помощник, который превращает лекции и фото рукописных конспектов в структурированные карточки для учёбы.**
 
-Android-приложение для студентов: загружаешь конспект (`.txt`, `.pdf`, `.docx`)
-или вставляешь текст — ИИ выделяет главное, объясняет простым языком
-и в конце проверяет понимание тестом.
+Загружаешь текст, `.docx` или серию фото страниц — получаешь ясные карточки теории, интерактивный тест и прогресс по каждой лекции. Доступен как Android-приложение и Web PWA (в т.ч. для iPhone).
 
-[![Download APK](https://img.shields.io/badge/Скачать%20APK-latest-brightgreen?style=for-the-badge&logo=android)](https://github.com/Lyr1css-code/lecture-tutor/releases/latest)
+[![Flutter](https://img.shields.io/badge/Flutter-Dart-02569B?style=flat-square&logo=flutter)](pubspec.yaml)
+[![Platform](https://img.shields.io/badge/Platform-Android%20%2F%20Web%20PWA-3DDC84?style=flat-square&logo=android&logoColor=white)](#-быстрые-ссылки)
+[![Release](https://img.shields.io/badge/Release-v1.0.9-brightgreen?style=flat-square&logo=github)](https://github.com/Lyr1css-code/lecture-tutor/releases/latest)
+[![Cloudflare Workers](https://img.shields.io/badge/Proxy-Cloudflare%20Workers-F38020?style=flat-square&logo=cloudflare)](worker/)
+[![Gemini API](https://img.shields.io/badge/AI-Gemini%20API-8E75B2?style=flat-square&logo=googlegemini)](https://ai.google.dev)
 
 </div>
 
 ---
 
-## ✨ Возможности
+## 🚀 Быстрые ссылки
 
-- 📝 **Любой формат** — `.txt`, `.pdf`, `.docx` или просто вставленный текст
-- 🧠 **Умный разбор** — ИИ выделяет самую важную теорию без воды
-- 🎴 **Карточки для изучения** — свайпаешь, читаешь, запоминаешь главное
-- ✅ **Интерактивный тест** — вопросы с мгновенной проверкой и пояснениями
+<table>
+  <tr>
+    <td width="50%">
+      <a href="https://lyr1css-code.github.io/lecture-tutor/">🌐 <b>Web PWA (iPhone / браузер)</b></a><br>
+      <sub>На iPhone: в Safari «Поделиться» → «На экран "Домой"» — и приложение появится как обычное.</sub>
+    </td>
+    <td width="50%">
+      <a href="https://github.com/Lyr1css-code/lecture-tutor/releases/latest">📱 <b>Android APK</b></a><br>
+      <sub>Скачай последний релиз и установи — внутри приложения есть автообновления.</sub>
+    </td>
+  </tr>
+</table>
+
+---
+
+## ✨ Основные возможности
+
+- 📄 **Любые конспекты** — разбор текста, `.docx` и **многостраничных фото** рукописных записей: порядок страниц сохраняется, нечитаемые места помечаются `[?]`
+- 🖼️ **Бережное авто-сжатие фото** — прямо на устройстве (`1600 px`, JPEG `85%`, `bakeOrientation`): можно отправлять по 9+ страниц за раз без потери читаемости текста и ошибок размера
+- 🔎 **Сверка фактов с интернетом (Google Search Grounding)** — опциональный переключатель: пометки расхождений `⚠️ Проверка: …`, блок «Источники проверки», автоматический фолбэк без `tools`, если поиск недоступен
+- ⏳ **Умная обработка лимитов (HTTP 429)** — вместо сухих ошибок понятный статус и время до сброса: в секундах или до полуночи `00:00 PT`
+- 🔄 **Автообновления по воздуху (Android)** — приложение само проверяет GitHub Releases и предлагает установку
+- 🤖 **Гибкие провайдеры ИИ** — **Gemini** (через бесплатный прокси Cloudflare Workers или свой ключ) и любой **OpenAI-совместимый API** (OpenRouter, DeepSeek, Groq и др.)
+- 🎴 **Карточки и тесты** — ИИ выделяет главное простым языком, в конце проверяет понимание интерактивным тестом
 - 📊 **Трекер прогресса** — история лекций, баллы, список ошибок для повторения
 - 🌙 **Светлая и тёмная тема**, настройка размера шрифта
-- 🤖 **Два провайдера ИИ** — **Gemini** и любой **OpenAI-совместимый API**
-  (OpenRouter, DeepSeek, Groq и др.)
-- ☁️ **Обновления внутри приложения** — проверка и установка новых версий
-  прямо из GitHub Releases
 
-## 📲 Как установить
+---
 
-1. Скачай последний APK со страницы
-   [Releases](https://github.com/Lyr1css-code/lecture-tutor/releases/latest)
-   (файл вида `Briefy-vX.Y.Z.apk`).
-2. Разреши установку из неизвестных источников, если Android спросит.
-3. Готово — открой **Briefy** и загрузи первую лекцию.
+## 🏗 Архитектура
 
-> Новые версии приложение находит и предлагает установить само
-> (Настройки → О приложении → Проверить обновления).
+```
+┌─────────────────────┐      ┌──────────────────────────┐      ┌─────────────────┐
+│ Flutter (Android +  │ ───► │ Cloudflare Worker        │ ───► │ Gemini API      │
+│ Web PWA)            │ HTTP │ briefy-proxy             │      │ (google_search, │
+│                     │      │ (подстановка ключей,     │      │  Retry-After)   │
+│ worker/index.js     │      │  проброс заголовков)     │      └─────────────────┘
+└─────────────────────┘      └──────────────────────────┘
+```
+
+- **Клиент** — Flutter-приложение (`lib/`), работает на Android и как Web PWA (`web/`)
+- **Прокси** — Cloudflare Worker (`worker/`), подставляет серверные ключи Gemini; альтернативно можно указать свой ключ или OpenAI-совместимый endpoint прямо в приложении
+- **Сборки и деплой** — автоматизированы через GitHub Actions: release-APK публикуется в GitHub Releases, PWA-деплой обновляет GitHub Pages
+
+---
+
+## ▶️ Как использовать / Запустить локально
+
+**Конечному пользователю всё уже готово:**
+
+- 📱 **Android** — скачай APK из [Releases](https://github.com/Lyr1css-code/lecture-tutor/releases/latest)
+- 🌐 **iPhone / браузер** — открой [Web PWA](https://lyr1css-code.github.io/lecture-tutor/) и добавь на экран «Домой» через «Поделиться» в Safari
+
+Дальше просто загрузите конспект (текст, `.docx` или фото страниц) и получите карточки и тест.
+
+**Разработчикам** (при желании):
+
+```bash
+flutter pub get
+flutter run                 # локальный запуск (Android / Chrome для web/)
+
+# worker/ — Cloudflare Worker-прокси (см. worker/README.md)
+cd worker && wrangler deploy
+```
+
+Сборка release-APK и публикация релизов автоматизированы через GitHub Actions (версия берётся из `pubspec.yaml`).
+
+---
+
+## 📸 Скриншоты
+
+<!-- TODO: добавить скриншоты приложения. Пример:
+<div align="center">
+  <img src="docs/screenshots/01-main.png" width="30%" />
+  <img src="docs/screenshots/02-cards.png" width="30%" />
+  <img src="docs/screenshots/03-test.png" width="30%" />
+</div>
+-->
+
+<sub>Скриншоты появятся здесь — пока секция-заглушка.</sub>
+
+---
 
 ## 🔑 Свои API-ключи (опционально)
 
-Приложение работает «из коробки» через встроенный прокси-сервер.
-Если хочешь использовать **свои** ключи — это настраивается в приложении:
-
-**Настройки → API Key:**
+Приложение работает «из коробки» через встроенный прокси-воркер. Если хочешь использовать **свои** ключи — настраивается в приложении (**Настройки → API Key**):
 
 - **Gemini** — бесплатный ключ на [aistudio.google.com](https://aistudio.google.com)
 - **OpenRouter / DeepSeek / Groq** — ключ от выбранного сервиса + Base URL
 
 Свой ключ всегда имеет приоритет над встроенным сервером.
 
-## 🛠 Для разработчиков
-
-- **Стек:** Flutter (Dart), Material 3, без бэкенда — всё на устройстве
-- **Сборка:** GitHub Actions собирает release-APK и публикует релиз
-  на каждый push в `main` (версия из `pubspec.yaml`)
-- **Прокси-воркер:** `worker/` — Cloudflare Worker, подставляющий
-  серверные ключи (`wrangler deploy`, см. `worker/README.md`)
-
-```bash
-flutter pub get
-flutter run
-flutter build apk --release \
-  --dart-define=DEFAULT_PROXY_URL=https://твой-воркер.workers.dev
-```
+---
 
 ## 📄 Лицензия
 
