@@ -89,9 +89,11 @@ class AiService {
         if (p != current &&
             (fromServer.contains(p) ||
                 settings.apiKeyFor(p).trim().isNotEmpty ||
-                SettingsStore.builtInKeyFor(p).isNotEmpty ||
-                // Прямой запрос упёрся в лимит — прокси ещё не пробовали.
-                (!viaProxy && SettingsStore.proxyUrl.trim().isNotEmpty)))
+                // Без своего ключа повтор снова пойдёт через прокси, поэтому
+                // встроенный ключ учитываем, только если прокси не используется.
+                (!viaProxy &&
+                    (SettingsStore.builtInKeyFor(p).isNotEmpty ||
+                        SettingsStore.proxyUrl.trim().isNotEmpty))))
           p,
     ];
   }
