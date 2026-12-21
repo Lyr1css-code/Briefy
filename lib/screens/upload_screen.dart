@@ -53,6 +53,8 @@ class _UploadScreenState extends State<UploadScreen> {
     super.initState();
     _settings = widget.settings;
     _googleSearch = _settings.googleSearch;
+    // Экран папки может передать устаревшие настройки (ИИ сменили в диалоге).
+    _reloadSettings();
   }
 
   @override
