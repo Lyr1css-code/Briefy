@@ -58,8 +58,10 @@ class AiService {
           images: images,
           googleSearch: googleSearch,
         );
-      case AiProvider.openai:
+      case AiProvider.openrouter:
+      case AiProvider.groq:
         return OpenAiService.analyze(
+          provider: settings.provider,
           apiKey: apiKey,
           baseUrl: SettingsStore.effectiveBaseUrl(settings),
           model: model,
@@ -70,5 +72,27 @@ class AiService {
           images: images,
         );
     }
+  }
+
+  /// Провайдеры, на которые можно переключиться после ошибки [e]
+  /// (лимит / недоступность): предложенные воркером, а также те,
+  /// для которых есть свой или встроенный ключ.
+  static List<AiProvider> alternativesFor(
+      AppSettings settings, GeminiException e) {
+    final current = settings.provider;
+    final viaProxy = SettingsStore.useProxy(settings);
+    final fromServer = {
+      for (final id in e.alternatives) AiProvider.fromId(id),
+    };
+    return [
+      for (final p in AiProvider.values)
+        if (p != current &&
+            (fromServer.contains(p) ||
+                settings.apiKeyFor(p).trim().isNotEmpty ||
+                SettingsStore.builtInKeyFor(p).isNotEmpty ||
+                // Прямой запрос упёрся в лимит — прокси ещё не пробовали.
+                (!viaProxy && SettingsStore.proxyUrl.trim().isNotEmpty)))
+          p,
+    ];
   }
 }

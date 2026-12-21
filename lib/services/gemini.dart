@@ -12,7 +12,23 @@ import 'prompt.dart';
 class GeminiException implements Exception {
   final String message;
   final bool isNetwork;
-  GeminiException(this.message, {this.isNetwork = false});
+
+  /// Исчерпан лимит провайдера (HTTP 429 / RATE_LIMIT).
+  final bool isRateLimit;
+
+  /// Провайдер не настроен на сервере (PROVIDER_NOT_CONFIGURED).
+  final bool isUnavailable;
+
+  /// Альтернативные провайдеры (id), которые предложил прокси-воркер.
+  final List<String> alternatives;
+
+  GeminiException(
+    this.message, {
+    this.isNetwork = false,
+    this.isRateLimit = false,
+    this.isUnavailable = false,
+    this.alternatives = const [],
+  });
 
   @override
   String toString() => message;
@@ -135,7 +151,8 @@ class GeminiService {
       throw _apiError(resp);
     }
 
-    return parseResponseBody(resp.body);
+    return parseResponseBody(resp.body)
+        .withProvider(AiProvider.gemini.id, model);
   }
 
   /// Разбирает JSON-тело ответа Gemini generateContent.
@@ -251,7 +268,12 @@ class GeminiService {
     required int statusCode,
     required String body,
     String? retryAfter,
+    String apiName = 'Gemini API',
+    List<String> alternatives = const [],
   }) {
+    GeminiException limit(String message) =>
+        GeminiException(message, isRateLimit: true, alternatives: alternatives);
+    final isGemini = apiName.startsWith('Gemini');
     var detail = '';
     String? retryDelay;
     try {
@@ -286,9 +308,8 @@ class GeminiService {
         hay.contains('generaterequestsperday') ||
         hay.contains('generatecontentrequestsperday') ||
         RegExp(r'\brpd\b').hasMatch(hay);
-    if (isDaily) {
-      return GeminiException(
-          'Исчерпан дневной лимит Gemini API. Лимит сбрасывается в '
+    if (isDaily && isGemini) {
+      return limit('Исчерпан дневной лимит Gemini API. Лимит сбрасывается в '
           'полночь по тихоокеанскому времени (00:00 PT) — '
           '${_formatWait(_untilNextPacificMidnight(DateTime.now()))}.');
     }
@@ -297,13 +318,15 @@ class GeminiService {
     if (delayRaw != null) {
       final secs = _parseDelaySeconds(delayRaw);
       if (secs != null && secs > 0) {
-        return GeminiException(
-            'Превышен лимит запросов к Gemini API. Попробуй снова '
+        return limit('Превышен лимит запросов к $apiName. Попробуй снова '
             '${_formatWait(Duration(milliseconds: (secs * 1000).round()))}.');
       }
     }
-    return GeminiException(
-        'Превышен лимит Gemini API. Подожди 1 минуту и попробуй снова '
+    if (!isGemini) {
+      return limit('Превышен лимит $apiName. Подожди немного и попробуй '
+          'снова или переключись на другую ИИ.');
+    }
+    return limit('Превышен лимит Gemini API. Подожди 1 минуту и попробуй снова '
         '(если ошибка повторится — вероятно, исчерпан дневной лимит, '
         'он обновляется в 00:00 PT).');
   }

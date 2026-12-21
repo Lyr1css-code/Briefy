@@ -35,8 +35,14 @@ class ProxyService {
       throw GeminiException('Текст лекции пуст — нечего разбирать.');
     }
 
-    final model = SettingsStore.effectiveModel(settings);
-    final isGemini = settings.provider == AiProvider.gemini;
+    final provider = settings.provider;
+    final isGemini = provider.isGeminiFormat;
+    // Свою модель отправляем явно; иначе модель выбирает воркер
+    // (GEMINI_MODEL / OPENROUTER_MODEL / GROQ_MODEL или встроенная).
+    final defaultModel = SettingsStore.defaultModelFor(provider);
+    final String? model = settings.model.trim().isNotEmpty
+        ? settings.model.trim()
+        : (defaultModel != provider.defaultModel ? defaultModel : null);
     final prompt = buildLecturePrompt(
       sourceName: sourceName,
       lectureText: lectureText,
@@ -46,12 +52,9 @@ class ProxyService {
       grounding: isGemini && googleSearch,
     );
 
-    // Собираем «upstream»-тело запроса — воркер пересылает его как есть.
+    // Собираем «upstream»-тело запроса в формате провайдера.
     final Map<String, dynamic> upstreamBody;
-    final String provider;
-    String? baseUrl;
-    if (settings.provider == AiProvider.gemini) {
-      provider = 'gemini';
+    if (isGemini) {
       // Сами изображения воркер добавит в parts из поля `images`
       // (с текстовыми метками «Страница i из N»).
       upstreamBody = {
@@ -75,10 +78,8 @@ class ProxyService {
         ];
       }
     } else {
-      provider = 'openai';
-      baseUrl = SettingsStore.effectiveBaseUrl(settings);
       upstreamBody = {
-        'model': model,
+        'model': model ?? provider.defaultModel,
         'messages': [
           {'role': 'user', 'content': prompt}
         ],
@@ -101,9 +102,8 @@ class ProxyService {
           uri,
           headers: {'Content-Type': 'application/json'},
           body: jsonEncode({
-            'provider': provider,
-            'model': model,
-            'baseUrl': baseUrl,
+            'provider': provider.id,
+            if (model != null) 'model': model,
             'body': upBody,
             // Страницы фото в порядке списка — воркер вставит их
             // в upstream-запрос с подписями «Страница i из N».
@@ -145,31 +145,59 @@ class ProxyService {
       break;
     }
 
+    Map<String, dynamic>? data;
+    try {
+      final decoded = jsonDecode(resp.body);
+      if (decoded is Map<String, dynamic>) data = decoded;
+    } catch (_) {}
+    final code = data?['code']?.toString();
+    final alternatives = [
+      for (final a in (data?['alternatives'] as List?) ?? const []) '$a',
+    ];
+
     if (resp.statusCode != 200) {
-      if (isGemini &&
-          (resp.statusCode == 429 ||
-              resp.body.contains('RESOURCE_EXHAUSTED'))) {
+      if (resp.statusCode == 429 ||
+          code == 'RATE_LIMIT' ||
+          (isGemini && resp.body.contains('RESOURCE_EXHAUSTED'))) {
         throw GeminiService.rateLimitMessage(
             statusCode: resp.statusCode,
             body: resp.body,
-            retryAfter: resp.headers['retry-after']);
+            retryAfter:
+                resp.headers['retry-after'] ?? data?['retry_after']?.toString(),
+            apiName: '${provider.label} API',
+            alternatives: alternatives);
+      }
+      if (code == 'PROVIDER_NOT_CONFIGURED') {
+        throw GeminiException(
+            '${provider.label} сейчас недоступен на сервере Briefy.',
+            isUnavailable: true,
+            alternatives: alternatives);
+      }
+      if (code == 'VISION_UNSUPPORTED') {
+        throw GeminiException(
+            '${provider.label} не умеет распознавать фото. Выберите в '
+            'настройках модель с пометкой «Фото + Текст».',
+            alternatives: alternatives);
       }
       String detail = '';
-      try {
-        final data = jsonDecode(resp.body);
-        detail = data is Map
-            ? (data['error']?.toString() ?? data['message']?.toString() ?? '')
-            : '';
-      } catch (_) {}
+      final err = data?['error'];
+      detail = err is Map
+          ? (err['message'] ?? '').toString()
+          : (err ?? data?['message'] ?? '').toString();
       throw GeminiException('Ошибка прокси-сервера (${resp.statusCode}). '
           '${detail.isNotEmpty ? detail : 'Попробуйте позже.'}');
     }
 
-    // Ответ воркера — это «сырой» ответ апстрим-API.
+    // Ответ воркера — «сырой» ответ апстрим-API + provider_used/model_used.
     final raw = resp.body;
-    if (settings.provider == AiProvider.gemini) {
-      return GeminiService.parseResponseBody(raw);
-    }
-    return OpenAiService.parseResponseBody(raw);
+    final result = isGemini
+        ? GeminiService.parseResponseBody(raw)
+        : OpenAiService.parseResponseBody(raw);
+    return result.withProvider(
+      data?['provider_used']?.toString() ??
+          resp.headers['x-provider-used'] ??
+          provider.id,
+      data?['model_used']?.toString() ?? model,
+    );
   }
 }

@@ -4,6 +4,7 @@ import 'package:package_info_plus/package_info_plus.dart';
 
 import '../services/update_flow.dart';
 import '../storage.dart';
+import '../widgets/provider_dialogs.dart';
 
 class SettingsScreen extends StatefulWidget {
   final AppSettings settings;
@@ -57,14 +58,11 @@ class _SettingsScreenState extends State<SettingsScreen> {
   }
 
   Future<void> _saveTextFields() async {
-    await _persist(AppSettings(
-      provider: _s.provider,
+    await _persist(_s.withProviderConfig(
+      _s.provider,
       apiKey: _keyController.text.trim(),
       baseUrl: _baseUrlController.text.trim(),
       model: _modelController.text.trim(),
-      theme: _s.theme,
-      explainStyle: _s.explainStyle,
-      fontScale: _s.fontScale,
     ));
     if (mounted) {
       ScaffoldMessenger.of(context)
@@ -100,11 +98,29 @@ class _SettingsScreenState extends State<SettingsScreen> {
     }
   }
 
-  String get _modelHint => _s.provider == AiProvider.gemini
-      ? 'Например: gemini-2.5-flash, gemini-2.5-flash-lite, '
-          'gemini-2.0-flash'
-      : 'Например: deepseek/deepseek-chat-v3-0324:free, '
-          'meta-llama/llama-3.3-70b-instruct:free, openai/gpt-4o-mini';
+  /// Смена активной ИИ: поля ключа/модели/Base URL — свои у каждой.
+  Future<void> _selectProvider(AiProvider p) async {
+    if (p == _s.provider) return;
+    await _persist(_s.copyWith(provider: p));
+    _keyController.text = _s.apiKeyFor(p);
+    _modelController.text = _s.modelFor(p);
+    _baseUrlController.text = _s.baseUrlFor(p);
+  }
+
+  String get _modelHint => switch (_s.provider) {
+        AiProvider.gemini => 'Например: gemini-2.5-flash, '
+            'gemini-2.5-flash-lite, gemini-2.0-flash',
+        AiProvider.openrouter => 'Например: google/gemma-3-27b-it:free, '
+            'qwen/qwen2.5-vl-72b-instruct:free, openai/gpt-4o-mini',
+        AiProvider.groq => 'Например: llama-3.3-70b-versatile, '
+            'llama-3.1-8b-instant',
+      };
+
+  String get _keyHint => switch (_s.provider) {
+        AiProvider.gemini => 'AIza...',
+        AiProvider.openrouter => 'sk-or-...',
+        AiProvider.groq => 'gsk_...',
+      };
 
   @override
   Widget build(BuildContext context) {
@@ -117,43 +133,45 @@ class _SettingsScreenState extends State<SettingsScreen> {
           child: ListView(
         padding: const EdgeInsets.fromLTRB(20, 8, 20, 32),
         children: [
-          // ---------- Провайдер ----------
-          const _SectionTitle('Провайдер ИИ'),
+          // ---------- ИИ-модель ----------
+          const _SectionTitle('ИИ-модель'),
           const SizedBox(height: 8),
           Card(
-            child: Padding(
-              padding: const EdgeInsets.all(12),
-              child: SegmentedButton<AiProvider>(
-                segments: const [
-                  ButtonSegment(
-                      value: AiProvider.gemini,
-                      label: Text('Gemini'),
-                      icon: Icon(Icons.auto_awesome, size: 18)),
-                  ButtonSegment(
-                      value: AiProvider.openai,
-                      label: Text('DeepSeek / OpenRouter'),
-                      icon: Icon(Icons.hub_outlined, size: 18)),
+            child: RadioGroup<AiProvider>(
+              groupValue: _s.provider,
+              onChanged: (v) {
+                if (v != null) _selectProvider(v);
+              },
+              child: Column(
+                children: [
+                  for (final p in AiProvider.values)
+                    RadioListTile<AiProvider>(
+                      key: ValueKey('provider-${p.id}'),
+                      value: p,
+                      title: Wrap(
+                        spacing: 8,
+                        runSpacing: 4,
+                        crossAxisAlignment: WrapCrossAlignment.center,
+                        children: [Text(p.label), CapabilityBadge(p)],
+                      ),
+                      subtitle: Text(p.description,
+                          style: theme.textTheme.bodySmall
+                              ?.copyWith(color: theme.hintColor)),
+                    ),
                 ],
-                selected: {_s.provider},
-                onSelectionChanged: (s) async {
-                  await _persist(_s.copyWith(provider: s.first));
-                  // Подтянуть подсказки модели под провайдера.
-                  _modelController.text = '';
-                },
               ),
             ),
           ),
           const SizedBox(height: 8),
           Text(
-            isGemini
-                ? 'Google Gemini API — бесплатный ключ на aistudio.google.com'
-                : 'OpenAI-совместимый API: OpenRouter, DeepSeek, Groq и др.',
+            'Если лимиты выбранной ИИ закончатся, Briefy предложит '
+            'переключиться на другую и повторит запрос.',
             style: theme.textTheme.bodySmall?.copyWith(color: theme.hintColor),
           ),
           const SizedBox(height: 20),
 
           // ---------- API Key ----------
-          const _SectionTitle('API Key'),
+          const _SectionTitle('Свой API Key (необязательно)'),
           const SizedBox(height: 8),
           Card(
             child: Padding(
@@ -165,9 +183,8 @@ class _SettingsScreenState extends State<SettingsScreen> {
                     controller: _keyController,
                     obscureText: _obscureKey,
                     decoration: InputDecoration(
-                      labelText:
-                          isGemini ? 'Gemini API Key' : 'API Key (Bearer)',
-                      hintText: 'AIza... / sk-or-...',
+                      labelText: '${_s.provider.label} API Key',
+                      hintText: _keyHint,
                       border: const OutlineInputBorder(),
                       suffixIcon: IconButton(
                         icon: Icon(_obscureKey
@@ -267,15 +284,17 @@ class _SettingsScreenState extends State<SettingsScreen> {
                     TextField(
                       controller: _baseUrlController,
                       keyboardType: TextInputType.url,
-                      decoration: const InputDecoration(
+                      decoration: InputDecoration(
                         labelText: 'Base URL',
-                        hintText: 'https://openrouter.ai/api/v1',
-                        border: OutlineInputBorder(),
+                        hintText: _s.provider.defaultBaseUrl,
+                        border: const OutlineInputBorder(),
                       ),
                     ),
                     const SizedBox(height: 10),
                     Text(
-                      'Если оставить пустым — ${SettingsStore.defaultBaseUrlFor()}',
+                      'Если оставить пустым — '
+                      '${SettingsStore.defaultBaseUrlFor(_s.provider)}. '
+                      'Применяется только вместе со своим ключом.',
                       style: theme.textTheme.bodySmall
                           ?.copyWith(color: theme.hintColor),
                     ),
