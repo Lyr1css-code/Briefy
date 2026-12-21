@@ -303,7 +303,6 @@ class _UploadScreenState extends State<UploadScreen> {
     // HTTP 429 / RATE_LIMIT: предлагаем другую ИИ и повторяем запрос.
     if (switchable == null || !mounted) return;
     final alternatives = AiService.alternativesFor(_settings, switchable);
-    if (alternatives.isEmpty) return;
     final choice = await showProviderSwitchDialog(
       context,
       current: _settings.provider,
