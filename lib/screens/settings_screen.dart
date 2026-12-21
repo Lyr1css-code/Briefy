@@ -219,7 +219,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                     Padding(
                       padding: const EdgeInsets.only(top: 6),
                       child: Text(
-                        'Прокси: ${SettingsStore.proxyUrl}',
+                        'Прокси: https://your-proxy.workers.dev',
                         style: theme.textTheme.bodySmall
                             ?.copyWith(color: theme.hintColor),
                       ),
