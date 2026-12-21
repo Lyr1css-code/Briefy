@@ -25,9 +25,17 @@ class _BriefyAppState extends State<BriefyApp> {
   void initState() {
     super.initState();
     _settingsFuture = _settingsStore.load();
+    SettingsStore.revision.addListener(_reloadSettings);
+  }
+
+  @override
+  void dispose() {
+    SettingsStore.revision.removeListener(_reloadSettings);
+    super.dispose();
   }
 
   Future<void> _reloadSettings() async {
+    if (!mounted) return;
     setState(() {
       _settingsFuture = _settingsStore.load();
     });
@@ -71,8 +79,7 @@ class _BriefyAppState extends State<BriefyApp> {
                 if (nav == null) return;
                 await nav.push(MaterialPageRoute(
                     builder: (_) => SettingsScreen(
-                        settings: settings,
-                        onChanged: _reloadSettings)));
+                        settings: settings, onChanged: _reloadSettings)));
                 _reloadSettings();
               } catch (e) {
                 final ctx = _navKey.currentContext;
@@ -125,12 +132,13 @@ class _BriefyAppState extends State<BriefyApp> {
       filledButtonTheme: FilledButtonThemeData(
         style: FilledButton.styleFrom(
           minimumSize: const Size.fromHeight(48),
-          shape: RoundedRectangleBorder(
-              borderRadius: BorderRadius.circular(14)),
+          shape:
+              RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
           textStyle: const TextStyle(fontSize: 16, fontWeight: FontWeight.w600),
         ),
       ),
-      snackBarTheme: const SnackBarThemeData(behavior: SnackBarBehavior.floating),
+      snackBarTheme:
+          const SnackBarThemeData(behavior: SnackBarBehavior.floating),
       dividerTheme: DividerThemeData(
         color: isDark
             ? Colors.white.withValues(alpha: 0.08)

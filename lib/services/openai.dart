@@ -6,13 +6,14 @@ import 'package:http/http.dart' as http;
 import '../models.dart';
 import '../storage.dart';
 import 'file_parser.dart';
-import 'gemini.dart' show GeminiException;
+import 'gemini.dart' show GeminiException, GeminiService;
 import 'net_errors.dart';
 import 'prompt.dart';
 
 /// Разбор через OpenAI-совместимый API (OpenRouter, DeepSeek, Groq и т.п.).
 class OpenAiService {
   static Future<LectureResult> analyze({
+    required AiProvider provider,
     required String apiKey,
     required String baseUrl,
     required String model,
@@ -107,10 +108,10 @@ class OpenAiService {
     }
 
     if (resp.statusCode != 200) {
-      throw _apiError(resp);
+      throw _apiError(resp, provider);
     }
 
-    return parseResponseBody(resp.body);
+    return parseResponseBody(resp.body).withProvider(provider.id, model);
   }
 
   /// Разбирает JSON-тело ответа chat/completions.
@@ -134,8 +135,8 @@ class OpenAiService {
     }
 
     try {
-      final parsed = jsonDecode(cleanJsonResponse(rawText))
-          as Map<String, dynamic>;
+      final parsed =
+          jsonDecode(cleanJsonResponse(rawText)) as Map<String, dynamic>;
       final result = LectureResult.fromJson(parsed);
       if (result.cards.isEmpty && result.quiz.isEmpty) {
         throw GeminiException('Модель вернула пустой результат.');
@@ -148,7 +149,7 @@ class OpenAiService {
     }
   }
 
-  static GeminiException _apiError(http.Response resp) {
+  static GeminiException _apiError(http.Response resp, AiProvider provider) {
     String detail = '';
     try {
       final data = jsonDecode(resp.body) as Map<String, dynamic>;
@@ -163,23 +164,26 @@ class OpenAiService {
       case 400:
         return GeminiException(
             'Ошибка запроса (400). Проверьте модель и Base URL. '
-            '${detail.isNotEmpty ? detail : ''}'.trim());
+                    '${detail.isNotEmpty ? detail : ''}'
+                .trim());
       case 401:
       case 403:
         return GeminiException(
             'Неверный или заблокированный API-ключ. Проверьте ключ в '
-            'настройках. ${detail.isNotEmpty ? detail : ''}'.trim());
+                    'настройках. ${detail.isNotEmpty ? detail : ''}'
+                .trim());
       case 404:
         return GeminiException(
             'Модель или эндпоинт не найдены. Проверьте Base URL и имя '
             'модели в настройках.');
       case 429:
-        return GeminiException(
-            'Превышен лимит запросов API. Подождите немного и попробуйте '
-            'снова.');
+        return GeminiService.rateLimitMessage(
+            statusCode: resp.statusCode,
+            body: resp.body,
+            retryAfter: resp.headers['retry-after'],
+            apiName: '${provider.label} API');
       default:
-        return GeminiException(
-            'Ошибка API (${resp.statusCode}). '
+        return GeminiException('Ошибка API (${resp.statusCode}). '
             '${detail.isNotEmpty ? detail : 'Попробуйте позже.'}');
     }
   }

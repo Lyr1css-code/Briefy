@@ -7,7 +7,9 @@ import '../services/ai_service.dart';
 import '../services/file_parser.dart';
 import '../services/gemini.dart';
 import '../storage.dart';
+import '../widgets/provider_dialogs.dart';
 import 'cards_screen.dart';
+import 'settings_screen.dart';
 
 class UploadScreen extends StatefulWidget {
   final AppSettings settings;
@@ -30,6 +32,9 @@ class _UploadScreenState extends State<UploadScreen> {
   final List<ParseResult> _images = [];
   int _quizCount = 10;
   late bool _googleSearch;
+
+  /// Актуальные настройки: ИИ можно сменить прямо из диалогов экрана.
+  late AppSettings _settings;
   bool _loading = false;
   String _status = '';
   String? _error;
@@ -46,7 +51,10 @@ class _UploadScreenState extends State<UploadScreen> {
   @override
   void initState() {
     super.initState();
-    _googleSearch = widget.settings.googleSearch;
+    _settings = widget.settings;
+    _googleSearch = _settings.googleSearch;
+    // Экран папки может передать устаревшие настройки (ИИ сменили в диалоге).
+    _reloadSettings();
   }
 
   @override
@@ -186,11 +194,64 @@ class _UploadScreenState extends State<UploadScreen> {
     setState(() => _images.removeAt(index));
   }
 
+  Future<void> _reloadSettings() async {
+    final s = await SettingsStore().load();
+    if (!mounted) return;
+    setState(() {
+      _settings = s;
+      _googleSearch = s.googleSearch;
+    });
+  }
+
+  Future<void> _openSettings() async {
+    await Navigator.of(context).push(MaterialPageRoute(
+        builder: (_) =>
+            SettingsScreen(settings: _settings, onChanged: _reloadSettings)));
+    await _reloadSettings();
+  }
+
+  Future<void> _switchProvider(AiProvider p) async {
+    final s = _settings.copyWith(provider: p);
+    await SettingsStore().save(s);
+    if (!mounted) return;
+    setState(() => _settings = s);
+    ScaffoldMessenger.of(context)
+        .showSnackBar(SnackBar(content: Text('Активная ИИ: ${p.label}')));
+  }
+
+  /// Обрабатывает выбор в диалоге смены ИИ.
+  /// Возвращает true, если провайдер сменён и запрос нужно повторить.
+  Future<bool> _applyChoice(ProviderChoice? choice) async {
+    switch (choice) {
+      case SwitchToProvider(:final provider):
+        await _switchProvider(provider);
+        return mounted;
+      case OpenAiSettings():
+        await _openSettings();
+        return false;
+      case null:
+        return false;
+    }
+  }
+
   Future<void> _analyze() async {
-    final apiKey = SettingsStore.effectiveKey(widget.settings);
+    // Фото + текстовая модель — мягко предлагаем Vision-модель.
+    if (_hasPhotos && !_settings.provider.vision) {
+      final choice = await showVisionRequiredDialog(
+        context,
+        current: _settings.provider,
+        alternatives: [
+          for (final p in AiProvider.values)
+            if (p.vision && SettingsStore.canUse(_settings, p)) p,
+        ],
+      );
+      if (!await _applyChoice(choice) || !_settings.provider.vision) return;
+    }
+
+    final apiKey = SettingsStore.effectiveKey(_settings);
     // Запрос может идти без ключа, если настроен прокси-воркер
     // (DEFAULT_PROXY_URL) — AiService сам выберет ProxyService.
-    if (apiKey.isEmpty && !SettingsStore.useProxy(widget.settings)) {
+    if (apiKey.isEmpty && !SettingsStore.useProxy(_settings)) {
       setState(() =>
           _error = 'Не задан API-ключ. Откройте настройки и введите ключ.');
       return;
@@ -201,9 +262,10 @@ class _UploadScreenState extends State<UploadScreen> {
       _status = _statusSteps.first;
     });
     _startStatusRotation();
+    GeminiException? switchable;
     try {
       final result = await AiService.analyze(
-        settings: widget.settings,
+        settings: _settings,
         lectureText: _sourceText,
         sourceName: _sourceName,
         quizCount: _quizCount,
@@ -221,9 +283,9 @@ class _UploadScreenState extends State<UploadScreen> {
       await HistoryStore().add(saved);
       if (!mounted) return;
       await Navigator.of(context).pushReplacement(MaterialPageRoute(
-          builder: (_) =>
-              CardsScreen(lecture: saved, settings: widget.settings)));
+          builder: (_) => CardsScreen(lecture: saved, settings: _settings)));
     } on GeminiException catch (e) {
+      if (e.isRateLimit || e.isUnavailable) switchable = e;
       setState(() {
         _error = e.message;
         _status = '';
@@ -237,6 +299,19 @@ class _UploadScreenState extends State<UploadScreen> {
       _stopStatusRotation();
       if (mounted) setState(() => _loading = false);
     }
+
+    // HTTP 429 / RATE_LIMIT: предлагаем другую ИИ и повторяем запрос.
+    if (switchable == null || !mounted) return;
+    final alternatives = AiService.alternativesFor(_settings, switchable);
+    final choice = await showProviderSwitchDialog(
+      context,
+      current: _settings.provider,
+      alternatives: alternatives,
+      details: switchable.message,
+      unavailable: switchable.isUnavailable,
+      needsVision: _hasPhotos,
+    );
+    if (await _applyChoice(choice)) await _analyze();
   }
 
   String _fmtSize(int? bytes) {
@@ -527,16 +602,18 @@ class _UploadScreenState extends State<UploadScreen> {
           ),
           const SizedBox(height: 20),
           // --- Сверка фактов с интернетом (только Gemini) ---
-          if (widget.settings.provider == AiProvider.gemini)
+          if (_settings.provider == AiProvider.gemini)
             Card(
               child: SwitchListTile(
                 value: _googleSearch,
                 onChanged: _loading
                     ? null
                     : (v) {
-                        setState(() => _googleSearch = v);
-                        unawaited(SettingsStore()
-                            .save(widget.settings.copyWith(googleSearch: v)));
+                        setState(() {
+                          _googleSearch = v;
+                          _settings = _settings.copyWith(googleSearch: v);
+                        });
+                        unawaited(SettingsStore().save(_settings));
                       },
                 secondary: Icon(Icons.travel_explore_outlined,
                     color: theme.colorScheme.primary),
@@ -548,7 +625,7 @@ class _UploadScreenState extends State<UploadScreen> {
                 contentPadding: const EdgeInsets.symmetric(horizontal: 16),
               ),
             ),
-          if (widget.settings.provider == AiProvider.gemini)
+          if (_settings.provider == AiProvider.gemini)
             const SizedBox(height: 20),
           // --- Выбор числа вопросов ---
           Card(
