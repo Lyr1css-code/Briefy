@@ -58,7 +58,6 @@ class AiService {
           images: images,
           googleSearch: googleSearch,
         );
-      case AiProvider.openrouter:
       case AiProvider.groq:
         return OpenAiService.analyze(
           provider: settings.provider,

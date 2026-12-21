@@ -1,4 +1,5 @@
 import 'package:flutter/foundation.dart' show kIsWeb;
+import 'package:flutter/services.dart' show Clipboard, ClipboardData;
 import 'package:material_ui/material_ui.dart';
 import 'package:package_info_plus/package_info_plus.dart';
 
@@ -110,15 +111,12 @@ class _SettingsScreenState extends State<SettingsScreen> {
   String get _modelHint => switch (_s.provider) {
         AiProvider.gemini => 'Например: gemini-2.5-flash, '
             'gemini-2.5-flash-lite, gemini-2.0-flash',
-        AiProvider.openrouter => 'Например: google/gemma-3-27b-it:free, '
-            'qwen/qwen2.5-vl-72b-instruct:free, openai/gpt-4o-mini',
         AiProvider.groq => 'Например: llama-3.3-70b-versatile, '
             'llama-3.1-8b-instant',
       };
 
   String get _keyHint => switch (_s.provider) {
         AiProvider.gemini => 'AIza...',
-        AiProvider.openrouter => 'sk-or-...',
         AiProvider.groq => 'gsk_...',
       };
 
@@ -457,6 +455,30 @@ class _SettingsScreenState extends State<SettingsScreen> {
                     onTap: () => runUpdateCheck(context),
                   ),
                 ],
+                const Divider(height: 1),
+                ListTile(
+                  leading: Icon(Icons.favorite_outline,
+                      color: theme.colorScheme.primary),
+                  title: const Text('Поддержать проект'),
+                  subtitle: const Text(
+                      'Briefy бесплатный. Если приложение помогает в учёбе '
+                      '— можно поддержать развитие\n'
+                      'https://pay.cloudtips.ru/p/425e1fd8'),
+                  isThreeLine: true,
+                  trailing: IconButton(
+                    tooltip: 'Скопировать ссылку',
+                    icon: const Icon(Icons.copy_outlined, size: 20),
+                    onPressed: () async {
+                      await Clipboard.setData(const ClipboardData(
+                          text: 'https://pay.cloudtips.ru/p/425e1fd8'));
+                      if (context.mounted) {
+                        ScaffoldMessenger.of(context).showSnackBar(
+                            const SnackBar(
+                                content: Text('Ссылка скопирована')));
+                      }
+                    },
+                  ),
+                ),
               ],
             ),
           ),

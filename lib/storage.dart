@@ -16,15 +16,6 @@ enum AiProvider {
     description: 'Google Gemini — быстрый, понимает фото конспектов, '
         'умеет сверять факты через Google Search.',
   ),
-  openrouter(
-    id: 'openrouter',
-    label: 'OpenRouter',
-    vision: true,
-    defaultModel: 'google/gemma-3-27b-it:free',
-    defaultBaseUrl: 'https://openrouter.ai/api/v1',
-    description: 'Бесплатные модели через OpenRouter, в т.ч. с поддержкой '
-        'фото (Vision). Подойдёт любой OpenAI-совместимый API.',
-  ),
   groq(
     id: 'groq',
     label: 'Groq',
@@ -60,10 +51,15 @@ enum AiProvider {
   /// Формат запроса: Gemini generateContent или OpenAI chat/completions.
   bool get isGeminiFormat => this == AiProvider.gemini;
 
-  /// Провайдер по id; `openai` (до v1.2.0) → OpenRouter.
+  /// Провайдер по id; устаревшие/удалённые id (`openai`,
+  /// `openai_compatible`, `openrouter`) → безопасный fallback на Gemini.
   static AiProvider? fromId(String? raw) {
     final v = (raw ?? '').trim().toLowerCase();
-    if (v == 'openai' || v == 'openai_compatible') return AiProvider.openrouter;
+    if (v == 'openai' ||
+        v == 'openai_compatible' ||
+        v == 'openrouter') {
+      return AiProvider.gemini;
+    }
     for (final p in AiProvider.values) {
       if (p.id == v) return p;
     }
@@ -177,8 +173,6 @@ class SettingsStore {
 
   // --- Встроенные значения из --dart-define ---
   static const geminiApiKey = String.fromEnvironment('GEMINI_API_KEY');
-  static const openAiApiKey = String.fromEnvironment('OPENAI_API_KEY');
-  static const openRouterApiKey = String.fromEnvironment('OPENROUTER_API_KEY');
   static const groqApiKey = String.fromEnvironment('GROQ_API_KEY');
   static const envDefaultProvider = String.fromEnvironment('DEFAULT_PROVIDER');
   static const envBaseUrl = String.fromEnvironment('DEFAULT_BASE_URL');
@@ -263,8 +257,6 @@ class SettingsStore {
   /// Встроенный ключ (--dart-define) для провайдера.
   static String builtInKeyFor(AiProvider p) => switch (p) {
         AiProvider.gemini => geminiApiKey,
-        AiProvider.openrouter =>
-          openRouterApiKey.isNotEmpty ? openRouterApiKey : openAiApiKey,
         AiProvider.groq => groqApiKey,
       };
 

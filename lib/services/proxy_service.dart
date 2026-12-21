@@ -12,7 +12,7 @@ import 'openai.dart';
 import 'prompt.dart';
 
 /// Запрос к ИИ через прокси-воркер (Cloudflare Worker).
-/// Воркер подставляет серверный ключ и проксирует в Gemini/OpenRouter.
+/// Воркер подставляет серверный ключ и проксирует в Gemini/Groq.
 class ProxyService {
   static Future<LectureResult> analyze({
     required AppSettings settings,
@@ -38,7 +38,7 @@ class ProxyService {
     final provider = settings.provider;
     final isGemini = provider.isGeminiFormat;
     // Свою модель отправляем явно; иначе модель выбирает воркер
-    // (GEMINI_MODEL / OPENROUTER_MODEL / GROQ_MODEL или встроенная).
+    // (GEMINI_MODEL / GROQ_MODEL или встроенная).
     final defaultModel = SettingsStore.defaultModelFor(provider);
     final String? model = settings.model.trim().isNotEmpty
         ? settings.model.trim()

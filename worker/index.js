@@ -3,14 +3,14 @@
  *
  * Принимает POST с JSON:
  *   {
- *     "provider": "gemini" | "openrouter" | "groq",   // опционально, по умолчанию "gemini"
+ *     "provider": "gemini" | "groq",   // опционально, по умолчанию "gemini"
  *     "model": "имя модели",                          // опционально, иначе модель по умолчанию
  *     "body": { ...upstream request body... },
  *     "images": [ { "mimeType": "image/jpeg", "data": "<base64>" } ]  // опционально
  *   }
  *
  * Тело `body` — в формате выбранного провайдера: Gemini `generateContent`
- * для "gemini", OpenAI `chat/completions` для "openrouter" и "groq".
+ * для "gemini", OpenAI `chat/completions` для "groq".
  * Если передан `images`, воркер добавляет их в конец user-сообщения
  * строго в порядке массива, перед каждым изображением вставляя метку
  * «Страница i из N».
@@ -27,7 +27,7 @@
  * поддерживается для приложений версий до 1.2.0.
  */
 
-const DEFAULT_OPENROUTER_BASE = 'https://openrouter.ai/api/v1';
+const DEFAULT_OPENAI_BASE = 'https://openrouter.ai/api/v1';
 
 const PROVIDERS = {
   gemini: {
@@ -36,16 +36,6 @@ const PROVIDERS = {
     defaultModel: 'gemini-2.5-flash',
     modelEnv: 'GEMINI_MODEL',
     key: (env) => env.GEMINI_API_KEY,
-  },
-  openrouter: {
-    vision: true,
-    format: 'openai',
-    base: DEFAULT_OPENROUTER_BASE,
-    defaultModel: 'google/gemma-3-27b-it:free',
-    modelEnv: 'OPENROUTER_MODEL',
-    key: (env) =>
-      env.OPENROUTER_API_KEY ||
-      (isOpenRouterBase(env.OPENAI_BASE_URL) ? env.OPENAI_API_KEY : ''),
   },
   groq: {
     vision: false,
@@ -66,10 +56,6 @@ const CORS_HEADERS = {
   'Access-Control-Allow-Headers': 'Content-Type',
   'Access-Control-Expose-Headers': 'Retry-After, X-Provider-Used',
 };
-
-function isOpenRouterBase(url) {
-  return !url || String(url).includes('openrouter.ai');
-}
 
 function jsonResponse(data, status = 200, extraHeaders = {}) {
   return new Response(JSON.stringify(data), {
@@ -174,7 +160,7 @@ export default {
         return jsonResponse({ error: 'OPENAI_API_KEY is not configured' }, 500);
       }
       const base = String(
-        baseUrl || env.OPENAI_BASE_URL || DEFAULT_OPENROUTER_BASE,
+        baseUrl || env.OPENAI_BASE_URL || DEFAULT_OPENAI_BASE,
       ).replace(/\/+$/, '');
       if (!base.startsWith('https://')) {
         return jsonResponse({ error: 'baseUrl must use https://' }, 400);
@@ -234,7 +220,6 @@ export default {
         // Ключи сервера уходят только на фиксированный адрес провайдера.
         upstream = `${cfg.base}/chat/completions`;
         headers['Authorization'] = `Bearer ${key}`;
-        if (provider === 'openrouter') headers['X-Title'] = 'Briefy';
       }
     }
 

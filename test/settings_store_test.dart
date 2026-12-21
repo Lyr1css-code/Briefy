@@ -10,9 +10,9 @@ void main() {
 
   test('провайдеры и бейджи возможностей', () {
     expect(AiProvider.gemini.capabilityLabel, 'Фото + Текст');
-    expect(AiProvider.openrouter.capabilityLabel, 'Фото + Текст');
     expect(AiProvider.groq.capabilityLabel, 'Только текст');
-    expect(AiProvider.fromId('openai'), AiProvider.openrouter);
+    expect(AiProvider.fromId('openai'), AiProvider.gemini);
+    expect(AiProvider.fromId('openrouter'), AiProvider.gemini);
     expect(AiProvider.fromId('groq'), AiProvider.groq);
     expect(AiProvider.fromId('unknown'), isNull);
   });
@@ -25,7 +25,7 @@ void main() {
       'ai_base_url': '',
     });
     final s = await SettingsStore().load();
-    expect(s.provider, AiProvider.openrouter);
+    expect(s.provider, AiProvider.gemini);
     expect(s.apiKey, 'sk-or-123');
     expect(s.model, 'some/model');
     expect(s.apiKeyFor(AiProvider.groq), '');
@@ -55,8 +55,7 @@ void main() {
     );
     final e = GeminiException('limit',
         isRateLimit: true, alternatives: ['openrouter', 'gemini']);
-    expect(AiService.alternativesFor(s, e),
-        [AiProvider.openrouter, AiProvider.groq]);
+    expect(AiService.alternativesFor(s, e), [AiProvider.groq]);
   });
 
   test('provider_used сохраняется в истории', () {

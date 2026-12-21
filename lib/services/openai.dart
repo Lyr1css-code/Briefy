@@ -10,7 +10,7 @@ import 'gemini.dart' show GeminiException, GeminiService;
 import 'net_errors.dart';
 import 'prompt.dart';
 
-/// Разбор через OpenAI-совместимый API (OpenRouter, DeepSeek, Groq и т.п.).
+/// Разбор через OpenAI-совместимый API (Groq и другие chat/completions).
 class OpenAiService {
   static Future<LectureResult> analyze({
     required AiProvider provider,
@@ -26,8 +26,7 @@ class OpenAiService {
     if (apiKey.isEmpty) {
       throw GeminiException(
           'Не задан API-ключ для выбранного провайдера. Откройте '
-          'настройки и введите ключ (или соберите приложение с '
-          '--dart-define=OPENAI_API_KEY=...).');
+          'настройки и введите ключ.');
     }
     final validImages = [
       for (final img in images)

@@ -14,6 +14,16 @@ class ReleaseNote {
 
 const List<ReleaseNote> changelog = [
   ReleaseNote(
+    version: '1.3.0',
+    title: 'Поддержка проекта',
+    bullets: [
+      'В Настройках, в разделе «О приложении», появилась кнопка '
+          '«Поддержать проект» со ссылкой на CloudTips.',
+      'Провайдер OpenRouter убран — остались Gemini и Groq. '
+          'Если он был выбран, автоматически переключится на Gemini.',
+    ],
+  ),
+  ReleaseNote(
     version: '1.2.0',
     title: 'Выбор ИИ и переключение при лимитах',
     bullets: [

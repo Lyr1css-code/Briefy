@@ -18,17 +18,14 @@ wrangler deploy
 
 ```bash
 wrangler secret put GEMINI_API_KEY       # gemini — текст и фото (Vision)
-wrangler secret put OPENROUTER_API_KEY   # openrouter — текст и Vision-модели
 wrangler secret put GROQ_API_KEY         # groq — быстрые текстовые модели
 ```
 
 Модели по умолчанию можно переопределить переменными `GEMINI_MODEL`,
-`OPENROUTER_MODEL`, `GROQ_MODEL` (см. `wrangler.toml`).
+`GROQ_MODEL` (см. `wrangler.toml`).
 
 Устаревшие `OPENAI_API_KEY` / `OPENAI_BASE_URL` по-прежнему работают
-для приложений до v1.2.0 (провайдер `openai`); если `OPENAI_BASE_URL`
-не задан или указывает на OpenRouter, `OPENAI_API_KEY` используется и
-как ключ `openrouter`.
+для приложений до v1.2.0 (провайдер `openai`).
 
 ## Использование в приложении
 
@@ -61,10 +58,10 @@ flutter build apk --release \
 }
 ```
 
-- `provider` — `gemini` (по умолчанию), `openrouter` или `groq`.
+- `provider` — `gemini` (по умолчанию) или `groq`.
 - `model` — необязательно, иначе модель по умолчанию для провайдера.
 - `body` — в формате Gemini `generateContent` для `gemini` и OpenAI
-  `chat/completions` для `openrouter`/`groq`.
+  `chat/completions` для `groq`.
 - `images` — необязательно; `groq` фото не поддерживает
   (ответ `400`, `code: "VISION_UNSUPPORTED"`).
 
@@ -87,6 +84,6 @@ flutter build apk --release \
   "code": "RATE_LIMIT",
   "provider_used": "gemini",
   "retry_after": "31",
-  "alternatives": ["openrouter", "groq"]
+  "alternatives": ["groq"]
 }
 ```
