@@ -65,12 +65,27 @@ class LectureResult {
   /// Источники из groundingMetadata (Google Search) — «название — url».
   final List<String> sources;
 
+  /// Какой провайдер ИИ (id) и модель подготовили разбор.
+  final String? providerUsed;
+  final String? modelUsed;
+
   const LectureResult({
     required this.title,
     required this.cards,
     required this.quiz,
     this.sources = const [],
+    this.providerUsed,
+    this.modelUsed,
   });
+
+  LectureResult withProvider(String? provider, String? model) => LectureResult(
+        title: title,
+        cards: cards,
+        quiz: quiz,
+        sources: sources,
+        providerUsed: provider ?? providerUsed,
+        modelUsed: model ?? modelUsed,
+      );
 
   factory LectureResult.fromJson(Map<String, dynamic> json) {
     final cards = ((json['summary_cards'] as List?) ?? const [])
@@ -88,6 +103,8 @@ class LectureResult {
       sources: ((json['sources'] as List?) ?? const [])
           .map((e) => e.toString())
           .toList(),
+      providerUsed: json['provider_used']?.toString(),
+      modelUsed: json['model_used']?.toString(),
     );
   }
 
@@ -96,6 +113,8 @@ class LectureResult {
         'summary_cards': cards.map((c) => c.toJson()).toList(),
         'quiz': quiz.map((q) => q.toJson()).toList(),
         'sources': sources,
+        if (providerUsed != null) 'provider_used': providerUsed,
+        if (modelUsed != null) 'model_used': modelUsed,
       };
 }
 

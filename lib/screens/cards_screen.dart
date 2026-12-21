@@ -63,6 +63,18 @@ class _CardsScreenState extends State<CardsScreen> {
     );
   }
 
+  /// «Ответила: Gemini · gemini-2.5-flash» — из provider_used.
+  String? get _modelCaption {
+    final r = widget.lecture.result;
+    final id = r.providerUsed;
+    if (id == null || id.isEmpty) return null;
+    final name = AiProvider.fromId(id)?.label ?? id;
+    final model = r.modelUsed;
+    return model == null || model.isEmpty
+        ? 'Ответила: $name'
+        : 'Ответила: $name · $model';
+  }
+
   @override
   Widget build(BuildContext context) {
     final cards = widget.lecture.result.cards;
@@ -96,6 +108,18 @@ class _CardsScreenState extends State<CardsScreen> {
               ],
             ),
           ),
+          if (_modelCaption != null)
+            Padding(
+              padding: const EdgeInsets.fromLTRB(20, 2, 20, 0),
+              child: Align(
+                alignment: Alignment.centerLeft,
+                child: Text(_modelCaption!,
+                    style: Theme.of(context)
+                        .textTheme
+                        .labelSmall
+                        ?.copyWith(color: Theme.of(context).hintColor)),
+              ),
+            ),
           Expanded(
             child: PageView.builder(
               controller: _controller,

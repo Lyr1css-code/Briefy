@@ -44,6 +44,8 @@ jobs:
           flutter build apk --release \
             --dart-define=GEMINI_API_KEY=${{ secrets.GEMINI_API_KEY }} \
             --dart-define=OPENAI_API_KEY=${{ secrets.OPENAI_API_KEY }} \
+            --dart-define=OPENROUTER_API_KEY=${{ secrets.OPENROUTER_API_KEY }} \
+            --dart-define=GROQ_API_KEY=${{ secrets.GROQ_API_KEY }} \
             --dart-define=DEFAULT_PROVIDER=${{ secrets.DEFAULT_PROVIDER }} \
             --dart-define=DEFAULT_BASE_URL=${{ secrets.DEFAULT_BASE_URL }} \
             --dart-define=DEFAULT_MODEL=${{ secrets.DEFAULT_MODEL }} \
