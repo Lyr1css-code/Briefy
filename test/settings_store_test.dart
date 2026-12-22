@@ -1,23 +1,40 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:lecture_tutor/models.dart';
-import 'package:lecture_tutor/services/ai_service.dart';
-import 'package:lecture_tutor/services/gemini.dart';
 import 'package:lecture_tutor/storage.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
-  test('провайдеры и бейджи возможностей', () {
+  test('остался только Gemini', () {
+    expect(AiProvider.values, [AiProvider.gemini]);
     expect(AiProvider.gemini.capabilityLabel, 'Фото + Текст');
-    expect(AiProvider.groq.capabilityLabel, 'Только текст');
-    expect(AiProvider.fromId('openai'), AiProvider.gemini);
-    expect(AiProvider.fromId('openrouter'), AiProvider.gemini);
-    expect(AiProvider.fromId('groq'), AiProvider.groq);
-    expect(AiProvider.fromId('unknown'), isNull);
+    expect(AiProvider.fromId('gemini'), AiProvider.gemini);
+    expect(AiProvider.fromId('groq'), isNull);
+    expect(AiProvider.fromId('openrouter'), isNull);
+    expect(AiProvider.fromId('openai'), isNull);
   });
 
-  test('миграция настроек v1.1.x: ключ и модель → провайдеру', () async {
+  test('сохранённый groq сбрасывается на Gemini и очищается', () async {
+    SharedPreferences.setMockInitialValues({
+      'ai_provider': 'groq',
+      'ai_api_key_gemini': 'AIza',
+      'ai_api_key_groq': 'gsk_1',
+      'ai_model_groq': 'llama-3.3-70b-versatile',
+      'ai_base_url_groq': 'https://api.groq.com/openai/v1',
+    });
+    final s = await SettingsStore().load();
+    expect(s.provider, AiProvider.gemini);
+    expect(s.apiKey, 'AIza');
+    expect(s.model, '');
+    final prefs = await SharedPreferences.getInstance();
+    expect(prefs.getString('ai_provider'), 'gemini');
+    expect(prefs.containsKey('ai_api_key_groq'), isFalse);
+    expect(prefs.containsKey('ai_model_groq'), isFalse);
+    expect(prefs.containsKey('ai_base_url_groq'), isFalse);
+  });
+
+  test('миграция v1.1.x: старый OpenAI-ключ не попадает в Gemini', () async {
     SharedPreferences.setMockInitialValues({
       'ai_provider': 'openai',
       'ai_api_key': 'sk-or-123',
@@ -26,43 +43,26 @@ void main() {
     });
     final s = await SettingsStore().load();
     expect(s.provider, AiProvider.gemini);
-    expect(s.apiKey, 'sk-or-123');
-    expect(s.model, 'some/model');
-    expect(s.apiKeyFor(AiProvider.groq), '');
+    expect(s.apiKey, '');
+    expect(s.model, '');
   });
 
-  test('выбор провайдера и ключи сохраняются раздельно', () async {
-    SharedPreferences.setMockInitialValues({});
-    final store = SettingsStore();
-    var s = await store.load();
-    expect(s.provider, AiProvider.gemini);
-    s = s
-        .withProviderConfig(AiProvider.gemini, apiKey: 'AIza')
-        .copyWith(provider: AiProvider.groq)
-        .withProviderConfig(AiProvider.groq, model: 'llama-3.1-8b-instant');
-    await store.save(s);
-    final loaded = await store.load();
-    expect(loaded.provider, AiProvider.groq);
-    expect(loaded.apiKey, '');
-    expect(loaded.model, 'llama-3.1-8b-instant');
-    expect(loaded.apiKeyFor(AiProvider.gemini), 'AIza');
-  });
-
-  test('альтернативы после 429 берутся из ответа воркера', () {
-    const s = AppSettings(
-      provider: AiProvider.gemini,
-      apiKeys: {AiProvider.groq: 'gsk_1'},
-    );
-    final e = GeminiException('limit',
-        isRateLimit: true, alternatives: ['openrouter', 'gemini']);
-    expect(AiService.alternativesFor(s, e), [AiProvider.groq]);
+  test('миграция v1.1.x: ключ и модель Gemini сохраняются', () async {
+    SharedPreferences.setMockInitialValues({
+      'ai_provider': 'gemini',
+      'ai_api_key': 'AIza',
+      'ai_model': 'gemini-2.0-flash',
+    });
+    final s = await SettingsStore().load();
+    expect(s.apiKey, 'AIza');
+    expect(s.model, 'gemini-2.0-flash');
   });
 
   test('provider_used сохраняется в истории', () {
     const r = LectureResult(title: 't', cards: [], quiz: []);
-    final json = r.withProvider('groq', 'llama').toJson();
+    final json = r.withProvider('gemini', 'gemini-2.5-flash').toJson();
     final back = LectureResult.fromJson(json);
-    expect(back.providerUsed, 'groq');
-    expect(back.modelUsed, 'llama');
+    expect(back.providerUsed, 'gemini');
+    expect(back.modelUsed, 'gemini-2.5-flash');
   });
 }

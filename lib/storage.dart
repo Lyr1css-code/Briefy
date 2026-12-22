@@ -12,18 +12,8 @@ enum AiProvider {
     label: 'Gemini',
     vision: true,
     defaultModel: 'gemini-2.5-flash',
-    defaultBaseUrl: '',
     description: 'Google Gemini — быстрый, понимает фото конспектов, '
         'умеет сверять факты через Google Search.',
-  ),
-  groq(
-    id: 'groq',
-    label: 'Groq',
-    vision: false,
-    defaultModel: 'llama-3.3-70b-versatile',
-    defaultBaseUrl: 'https://api.groq.com/openai/v1',
-    description: 'Очень быстрые текстовые модели (Llama). '
-        'Фото не поддерживает.',
   );
 
   const AiProvider({
@@ -31,7 +21,6 @@ enum AiProvider {
     required this.label,
     required this.vision,
     required this.defaultModel,
-    required this.defaultBaseUrl,
     required this.description,
   });
 
@@ -42,24 +31,14 @@ enum AiProvider {
   /// Поддерживает ли распознавание фото (Vision).
   final bool vision;
   final String defaultModel;
-  final String defaultBaseUrl;
   final String description;
 
   /// Короткий бейдж возможностей для UI.
   String get capabilityLabel => vision ? 'Фото + Текст' : 'Только текст';
 
-  /// Формат запроса: Gemini generateContent или OpenAI chat/completions.
-  bool get isGeminiFormat => this == AiProvider.gemini;
-
-  /// Провайдер по id; устаревшие/удалённые id (`openai`,
-  /// `openai_compatible`, `openrouter`) → безопасный fallback на Gemini.
+  /// Провайдер по id; неизвестные/удалённые провайдеры → null.
   static AiProvider? fromId(String? raw) {
     final v = (raw ?? '').trim().toLowerCase();
-    if (v == 'openai' ||
-        v == 'openai_compatible' ||
-        v == 'openrouter') {
-      return AiProvider.gemini;
-    }
     for (final p in AiProvider.values) {
       if (p.id == v) return p;
     }
@@ -81,11 +60,9 @@ class AppSettings {
   /// Активный провайдер ИИ.
   final AiProvider provider;
 
-  /// Свои ключи / модели / Base URL — отдельно для каждого провайдера,
-  /// чтобы при переключении ИИ ничего не терялось.
+  /// Свои ключи / модели — отдельно для каждого провайдера.
   final Map<AiProvider, String> apiKeys;
   final Map<AiProvider, String> models;
-  final Map<AiProvider, String> baseUrls;
   final ThemeChoice theme;
   final ExplainStyle explainStyle;
   final FontScale fontScale;
@@ -97,7 +74,6 @@ class AppSettings {
     this.provider = AiProvider.gemini,
     this.apiKeys = const {},
     this.models = const {},
-    this.baseUrls = const {},
     this.theme = ThemeChoice.system,
     this.explainStyle = ExplainStyle.simple,
     this.fontScale = FontScale.normal,
@@ -107,17 +83,14 @@ class AppSettings {
   /// Свой ключ активного провайдера (пусто = встроенный сервер/ключ).
   String get apiKey => apiKeyFor(provider);
   String get model => modelFor(provider);
-  String get baseUrl => baseUrlFor(provider);
 
   String apiKeyFor(AiProvider p) => apiKeys[p] ?? '';
   String modelFor(AiProvider p) => models[p] ?? '';
-  String baseUrlFor(AiProvider p) => baseUrls[p] ?? '';
 
   AppSettings copyWith({
     AiProvider? provider,
     Map<AiProvider, String>? apiKeys,
     Map<AiProvider, String>? models,
-    Map<AiProvider, String>? baseUrls,
     ThemeChoice? theme,
     ExplainStyle? explainStyle,
     FontScale? fontScale,
@@ -127,7 +100,6 @@ class AppSettings {
       provider: provider ?? this.provider,
       apiKeys: apiKeys ?? this.apiKeys,
       models: models ?? this.models,
-      baseUrls: baseUrls ?? this.baseUrls,
       theme: theme ?? this.theme,
       explainStyle: explainStyle ?? this.explainStyle,
       fontScale: fontScale ?? this.fontScale,
@@ -135,29 +107,38 @@ class AppSettings {
     );
   }
 
-  /// Обновляет ключ/модель/Base URL для провайдера [p].
+  /// Обновляет ключ/модель для провайдера [p].
   AppSettings withProviderConfig(
     AiProvider p, {
     String? apiKey,
     String? model,
-    String? baseUrl,
   }) {
     Map<AiProvider, String> put(Map<AiProvider, String> m, String? v) =>
         v == null ? m : ({...m, p: v});
     return copyWith(
       apiKeys: put(apiKeys, apiKey),
       models: put(models, model),
-      baseUrls: put(baseUrls, baseUrl),
     );
   }
 }
 
 class SettingsStore {
   static const _kProvider = 'ai_provider';
-  // До v1.2.0 ключ/модель/Base URL хранились одни на всех провайдеров.
+  // До v1.2.0 ключ/модель хранились одни на всех провайдеров.
   static const _kLegacyApiKey = 'ai_api_key';
-  static const _kLegacyBaseUrl = 'ai_base_url';
   static const _kLegacyModel = 'ai_model';
+
+  /// Ключи удалённых провайдеров — чистятся при загрузке настроек.
+  static const _kObsolete = [
+    'ai_base_url',
+    'ai_base_url_gemini',
+    'ai_api_key_groq',
+    'ai_model_groq',
+    'ai_base_url_groq',
+    'ai_api_key_openrouter',
+    'ai_model_openrouter',
+    'ai_base_url_openrouter',
+  ];
   static const _kTheme = 'theme_choice';
   static const _kStyle = 'explain_style';
   static const _kFontScale = 'font_scale';
@@ -165,7 +146,6 @@ class SettingsStore {
 
   static String _kApiKeyFor(AiProvider p) => 'ai_api_key_${p.id}';
   static String _kModelFor(AiProvider p) => 'ai_model_${p.id}';
-  static String _kBaseUrlFor(AiProvider p) => 'ai_base_url_${p.id}';
 
   /// Срабатывает после каждого сохранения настроек — корень приложения
   /// перечитывает их, даже если смена пришла не с экрана «Настройки».
@@ -173,9 +153,7 @@ class SettingsStore {
 
   // --- Встроенные значения из --dart-define ---
   static const geminiApiKey = String.fromEnvironment('GEMINI_API_KEY');
-  static const groqApiKey = String.fromEnvironment('GROQ_API_KEY');
   static const envDefaultProvider = String.fromEnvironment('DEFAULT_PROVIDER');
-  static const envBaseUrl = String.fromEnvironment('DEFAULT_BASE_URL');
   static const envModel = String.fromEnvironment('DEFAULT_MODEL');
   static const proxyUrl = String.fromEnvironment('DEFAULT_PROXY_URL');
 
@@ -190,28 +168,19 @@ class SettingsStore {
     return p.defaultModel;
   }
 
-  /// Base URL по умолчанию для OpenAI-совместимого провайдера.
-  static String defaultBaseUrlFor(AiProvider p) {
-    final env = envBaseUrl.trim();
-    if (env.isNotEmpty && p == defaultProvider()) return env;
-    return p.defaultBaseUrl;
-  }
-
   Future<AppSettings> load() async {
     final prefs = await SharedPreferences.getInstance();
-    final storedProvider = AiProvider.fromId(prefs.getString(_kProvider));
+    final rawProvider = prefs.getString(_kProvider);
+    final storedProvider = AiProvider.fromId(rawProvider);
     final provider = storedProvider ?? defaultProvider();
 
     final apiKeys = <AiProvider, String>{};
     final models = <AiProvider, String>{};
-    final baseUrls = <AiProvider, String>{};
     for (final p in AiProvider.values) {
       final k = prefs.getString(_kApiKeyFor(p));
       final m = prefs.getString(_kModelFor(p));
-      final b = prefs.getString(_kBaseUrlFor(p));
       if (k != null) apiKeys[p] = k;
       if (m != null) models[p] = m;
-      if (b != null) baseUrls[p] = b;
     }
     // Миграция с v1.1.x: общие поля принадлежали сохранённому провайдеру.
     if (storedProvider != null) {
@@ -224,14 +193,22 @@ class SettingsStore {
 
       migrate(apiKeys, _kLegacyApiKey);
       migrate(models, _kLegacyModel);
-      migrate(baseUrls, _kLegacyBaseUrl);
+    }
+    // Был выбран удалённый провайдер — сбрасываем на Gemini
+    // и чистим его ключи/модели.
+    if (rawProvider != null && storedProvider == null) {
+      await prefs.setString(_kProvider, provider.id);
+      await prefs.remove(_kLegacyApiKey);
+      await prefs.remove(_kLegacyModel);
+    }
+    for (final k in _kObsolete) {
+      if (prefs.containsKey(k)) await prefs.remove(k);
     }
 
     return AppSettings(
       provider: provider,
       apiKeys: apiKeys,
       models: models,
-      baseUrls: baseUrls,
       theme: ThemeChoice.values[prefs.getInt(_kTheme) ?? 0],
       explainStyle: ExplainStyle.values[prefs.getInt(_kStyle) ?? 0],
       fontScale: FontScale.values[prefs.getInt(_kFontScale) ?? 1],
@@ -245,7 +222,6 @@ class SettingsStore {
     for (final p in AiProvider.values) {
       await prefs.setString(_kApiKeyFor(p), s.apiKeyFor(p));
       await prefs.setString(_kModelFor(p), s.modelFor(p));
-      await prefs.setString(_kBaseUrlFor(p), s.baseUrlFor(p));
     }
     await prefs.setInt(_kTheme, s.theme.index);
     await prefs.setInt(_kStyle, s.explainStyle.index);
@@ -257,7 +233,6 @@ class SettingsStore {
   /// Встроенный ключ (--dart-define) для провайдера.
   static String builtInKeyFor(AiProvider p) => switch (p) {
         AiProvider.gemini => geminiApiKey,
-        AiProvider.groq => groqApiKey,
       };
 
   /// Итоговый API-ключ: пользовательский, иначе встроенный для провайдера.
@@ -287,13 +262,6 @@ class SettingsStore {
     return builtInKeyFor(s.provider).isNotEmpty
         ? 'Используется встроенный ключ'
         : 'Ключ не задан';
-  }
-
-  /// Итоговый base URL.
-  static String effectiveBaseUrl(AppSettings s) {
-    final user = s.baseUrl.trim();
-    if (user.isNotEmpty) return user;
-    return defaultBaseUrlFor(s.provider);
   }
 
   /// Итоговое имя модели.

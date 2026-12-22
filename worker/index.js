@@ -3,14 +3,13 @@
  *
  * Принимает POST с JSON:
  *   {
- *     "provider": "gemini" | "groq",   // опционально, по умолчанию "gemini"
+ *     "provider": "gemini",                           // опционально, единственный провайдер
  *     "model": "имя модели",                          // опционально, иначе модель по умолчанию
- *     "body": { ...upstream request body... },
+ *     "body": { ...Gemini generateContent body... },
  *     "images": [ { "mimeType": "image/jpeg", "data": "<base64>" } ]  // опционально
  *   }
  *
- * Тело `body` — в формате выбранного провайдера: Gemini `generateContent`
- * для "gemini", OpenAI `chat/completions` для "groq".
+ * Все запросы уходят в Gemini (ключ — секрет `GEMINI_API_KEY`).
  * Если передан `images`, воркер добавляет их в конец user-сообщения
  * строго в порядке массива, перед каждым изображением вставляя метку
  * «Страница i из N».
@@ -18,35 +17,13 @@
  * Ответ — тело апстрима с добавленными полями `provider_used` и
  * `model_used` (и заголовком `X-Provider-Used`).
  *
- * При HTTP 429 воркер возвращает 429 с `code: "RATE_LIMIT"` и
- * `alternatives` — списком других провайдеров, у которых настроены ключи.
+ * При HTTP 429 воркер возвращает 429 с `code: "RATE_LIMIT"`.
  *
- * `GET /` — список провайдеров и их доступность (без ключей).
- *
- * Устаревший провайдер "openai" (OPENAI_API_KEY + OPENAI_BASE_URL)
- * поддерживается для приложений версий до 1.2.0.
+ * `GET /` — доступность провайдера (без ключей).
  */
 
-const DEFAULT_OPENAI_BASE = 'https://openrouter.ai/api/v1';
-
-const PROVIDERS = {
-  gemini: {
-    vision: true,
-    format: 'gemini',
-    defaultModel: 'gemini-2.5-flash',
-    modelEnv: 'GEMINI_MODEL',
-    key: (env) => env.GEMINI_API_KEY,
-  },
-  groq: {
-    vision: false,
-    format: 'openai',
-    base: 'https://api.groq.com/openai/v1',
-    defaultModel: 'llama-3.3-70b-versatile',
-    modelEnv: 'GROQ_MODEL',
-    key: (env) => env.GROQ_API_KEY,
-  },
-};
-
+const PROVIDER = 'gemini';
+const DEFAULT_MODEL = 'gemini-2.5-flash';
 const GEMINI_UPSTREAM =
   'https://generativelanguage.googleapis.com/v1beta/models';
 
@@ -68,53 +45,24 @@ function jsonResponse(data, status = 200, extraHeaders = {}) {
   });
 }
 
-/** Провайдеры с настроенными ключами (кроме `except`). */
-function configuredProviders(env, except) {
-  return Object.keys(PROVIDERS).filter(
-    (id) => id !== except && Boolean(PROVIDERS[id].key(env)),
-  );
-}
-
-/** Вставляет фото страниц в upstream-тело в формате провайдера. */
-function attachImages(format, body, images) {
+/** Вставляет фото страниц в Gemini-тело запроса. */
+function attachImages(body, images) {
   const valid = images.filter(
     (img) => img && img.mimeType && typeof img.data === 'string',
   );
   const total = valid.length;
   if (total === 0) return;
-  if (format === 'gemini') {
-    if (!Array.isArray(body.contents) || body.contents.length === 0) {
-      body.contents = [{ role: 'user', parts: [] }];
-    }
-    const last = body.contents[body.contents.length - 1];
-    if (!Array.isArray(last.parts)) last.parts = [];
-    valid.forEach((img, i) => {
-      last.parts.push({ text: `Страница ${i + 1} из ${total}.` });
-      last.parts.push({
-        inline_data: { mime_type: img.mimeType, data: img.data },
-      });
-    });
-  } else {
-    if (!Array.isArray(body.messages) || body.messages.length === 0) {
-      body.messages = [{ role: 'user', content: '' }];
-    }
-    const lastMsg = body.messages[body.messages.length - 1];
-    const content = Array.isArray(lastMsg.content)
-      ? lastMsg.content
-      : [{ type: 'text', text: String(lastMsg.content ?? '') }];
-    lastMsg.content = content;
-    valid.forEach((img, i) => {
-      content.push({ type: 'text', text: `Страница ${i + 1} из ${total}.` });
-      content.push({
-        type: 'image_url',
-        image_url: { url: `data:${img.mimeType};base64,${img.data}` },
-      });
-    });
+  if (!Array.isArray(body.contents) || body.contents.length === 0) {
+    body.contents = [{ role: 'user', parts: [] }];
   }
-}
-
-function hasImages(images) {
-  return Array.isArray(images) && images.some((img) => img && img.data);
+  const last = body.contents[body.contents.length - 1];
+  if (!Array.isArray(last.parts)) last.parts = [];
+  valid.forEach((img, i) => {
+    last.parts.push({ text: `Страница ${i + 1} из ${total}.` });
+    last.parts.push({
+      inline_data: { mime_type: img.mimeType, data: img.data },
+    });
+  });
 }
 
 export default {
@@ -124,11 +72,9 @@ export default {
     }
     if (request.method === 'GET') {
       return jsonResponse({
-        providers: Object.entries(PROVIDERS).map(([id, p]) => ({
-          id,
-          vision: p.vision,
-          configured: Boolean(p.key(env)),
-        })),
+        providers: [
+          { id: PROVIDER, vision: true, configured: Boolean(env.GEMINI_API_KEY) },
+        ],
       });
     }
     if (request.method !== 'POST') {
@@ -142,109 +88,63 @@ export default {
       return jsonResponse({ error: 'Invalid JSON body' }, 400);
     }
 
-    const { baseUrl, body, images } = payload || {};
-    const provider = String(payload?.provider || 'gemini').toLowerCase();
+    const { body, images } = payload || {};
+    const requested = String(payload?.provider || PROVIDER).toLowerCase();
     if (!body || typeof body !== 'object') {
       return jsonResponse({ error: 'Required field: body' }, 400);
     }
 
-    let format;
-    let model;
-    let upstream;
-    const headers = { 'Content-Type': 'application/json' };
-
-    if (provider === 'openai') {
-      // Устаревший режим (приложение < 1.2.0).
-      const key = env.OPENAI_API_KEY;
-      if (!key) {
-        return jsonResponse({ error: 'OPENAI_API_KEY is not configured' }, 500);
-      }
-      const base = String(
-        baseUrl || env.OPENAI_BASE_URL || DEFAULT_OPENAI_BASE,
-      ).replace(/\/+$/, '');
-      if (!base.startsWith('https://')) {
-        return jsonResponse({ error: 'baseUrl must use https://' }, 400);
-      }
-      format = 'openai';
-      model = payload.model || body.model;
-      if (!model) {
-        return jsonResponse({ error: 'Required field: model' }, 400);
-      }
-      upstream = `${base}/chat/completions`;
-      headers['Authorization'] = `Bearer ${key}`;
-    } else {
-      const cfg = PROVIDERS[provider];
-      if (!cfg) {
-        return jsonResponse(
-          {
-            error: `Unknown provider "${provider}". ` +
-              `Use one of: ${Object.keys(PROVIDERS).join(', ')}`,
-            code: 'UNKNOWN_PROVIDER',
-            alternatives: configuredProviders(env),
-          },
-          400,
-        );
-      }
-      const key = cfg.key(env);
-      if (!key) {
-        return jsonResponse(
-          {
-            error: `Provider "${provider}" is not configured on the server`,
-            code: 'PROVIDER_NOT_CONFIGURED',
-            provider_used: provider,
-            alternatives: configuredProviders(env, provider),
-          },
-          503,
-        );
-      }
-      if (!cfg.vision && hasImages(images)) {
-        return jsonResponse(
-          {
-            error: `Provider "${provider}" does not support images`,
-            code: 'VISION_UNSUPPORTED',
-            provider_used: provider,
-            alternatives: configuredProviders(env, provider).filter(
-              (id) => PROVIDERS[id].vision,
-            ),
-          },
-          400,
-        );
-      }
-      format = cfg.format;
-      model = payload.model || env[cfg.modelEnv] || cfg.defaultModel;
-      if (format === 'gemini') {
-        upstream =
-          `${GEMINI_UPSTREAM}/${encodeURIComponent(model)}:generateContent` +
-          `?key=${encodeURIComponent(key)}`;
-      } else {
-        // Ключи сервера уходят только на фиксированный адрес провайдера.
-        upstream = `${cfg.base}/chat/completions`;
-        headers['Authorization'] = `Bearer ${key}`;
-      }
+    const key = env.GEMINI_API_KEY;
+    if (requested !== PROVIDER) {
+      // Старые версии приложения с другими провайдерами шлют тело в другом
+      // формате — предлагаем им переключиться на Gemini.
+      return jsonResponse(
+        {
+          error: `Provider "${requested}" is no longer supported. Use "${PROVIDER}".`,
+          code: 'PROVIDER_NOT_CONFIGURED',
+          provider_used: requested,
+          alternatives: key ? [PROVIDER] : [],
+        },
+        503,
+      );
+    }
+    if (!key) {
+      return jsonResponse(
+        {
+          error: 'GEMINI_API_KEY is not configured on the server',
+          code: 'PROVIDER_NOT_CONFIGURED',
+          provider_used: PROVIDER,
+          alternatives: [],
+        },
+        503,
+      );
     }
 
-    if (format === 'openai') body.model = model;
+    const model = payload.model || env.GEMINI_MODEL || DEFAULT_MODEL;
+    const upstream =
+      `${GEMINI_UPSTREAM}/${encodeURIComponent(model)}:generateContent` +
+      `?key=${encodeURIComponent(key)}`;
     if (Array.isArray(images) && images.length > 0) {
-      attachImages(format, body, images);
+      attachImages(body, images);
     }
 
     let upstreamResp;
     try {
       upstreamResp = await fetch(upstream, {
         method: 'POST',
-        headers,
+        headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(body),
       });
     } catch (e) {
       return jsonResponse(
-        { error: `Upstream request failed: ${e}`, provider_used: provider },
+        { error: `Upstream request failed: ${e}`, provider_used: PROVIDER },
         502,
       );
     }
 
     const text = await upstreamResp.text();
     // Retry-After сохраняем — приложение показывает таймер до сброса лимита.
-    const passthrough = { 'X-Provider-Used': provider };
+    const passthrough = { 'X-Provider-Used': PROVIDER };
     const retryAfter = upstreamResp.headers.get('Retry-After');
     if (retryAfter) passthrough['Retry-After'] = retryAfter;
 
@@ -260,10 +160,10 @@ export default {
         {
           ...base,
           code: 'RATE_LIMIT',
-          provider_used: provider,
+          provider_used: PROVIDER,
           model_used: model,
           retry_after: retryAfter || null,
-          alternatives: configuredProviders(env, provider),
+          alternatives: [],
         },
         429,
         passthrough,
@@ -272,7 +172,7 @@ export default {
 
     if (isObject) {
       return jsonResponse(
-        { ...data, provider_used: provider, model_used: model },
+        { ...data, provider_used: PROVIDER, model_used: model },
         upstreamResp.status,
         passthrough,
       );

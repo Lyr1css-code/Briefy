@@ -2,11 +2,9 @@ name = "briefy-proxy"
 main = "index.js"
 compatibility_date = "2024-09-25"
 
-# Секреты задаются через (нужен хотя бы один провайдер):
-#   wrangler secret put GEMINI_API_KEY       (gemini — текст и фото)
-#   wrangler secret put GROQ_API_KEY         (groq — только текст)
+# Секрет задаётся через:
+#   wrangler secret put GEMINI_API_KEY
 #
-# Необязательные переменные — модели по умолчанию:
+# Необязательная переменная — модель по умолчанию:
 # [vars]
 # GEMINI_MODEL = "gemini-2.5-flash"
-# GROQ_MODEL = "llama-3.3-70b-versatile"

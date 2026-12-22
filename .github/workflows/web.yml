@@ -23,14 +23,13 @@ jobs:
           channel: stable
       - run: flutter pub get
       # Безопасные dart-define: только URL прокси-воркера и публичные
-      # параметры провайдера. API-ключи (GEMINI_API_KEY, OPENAI_API_KEY,
+      # параметры провайдера. API-ключи (GEMINI_API_KEY,
       # GITHUB_TOKEN) в публичную web-сборку НЕ зашиваются.
       - run: >
           flutter build web --release
           --base-href "/Briefy/"
           --dart-define=DEFAULT_PROXY_URL=${{ vars.DEFAULT_PROXY_URL }}
           --dart-define=DEFAULT_PROVIDER=${{ secrets.DEFAULT_PROVIDER }}
-          --dart-define=DEFAULT_BASE_URL=${{ secrets.DEFAULT_BASE_URL }}
           --dart-define=DEFAULT_MODEL=${{ secrets.DEFAULT_MODEL }}
       - uses: actions/upload-pages-artifact@v3
         with:

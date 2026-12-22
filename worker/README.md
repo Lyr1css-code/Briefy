@@ -14,18 +14,12 @@ wrangler deploy
 
 ## Секреты
 
-Каждый провайдер включается своим ключом — настройте один или несколько:
-
 ```bash
-wrangler secret put GEMINI_API_KEY       # gemini — текст и фото (Vision)
-wrangler secret put GROQ_API_KEY         # groq — быстрые текстовые модели
+wrangler secret put GEMINI_API_KEY
 ```
 
-Модели по умолчанию можно переопределить переменными `GEMINI_MODEL`,
-`GROQ_MODEL` (см. `wrangler.toml`).
-
-Устаревшие `OPENAI_API_KEY` / `OPENAI_BASE_URL` по-прежнему работают
-для приложений до v1.2.0 (провайдер `openai`).
+Модель по умолчанию (`gemini-2.5-flash`) можно переопределить переменной
+`GEMINI_MODEL` (см. `wrangler.toml`).
 
 ## Использование в приложении
 
@@ -58,25 +52,20 @@ flutter build apk --release \
 }
 ```
 
-- `provider` — `gemini` (по умолчанию) или `groq`.
-- `model` — необязательно, иначе модель по умолчанию для провайдера.
-- `body` — в формате Gemini `generateContent` для `gemini` и OpenAI
-  `chat/completions` для `groq`.
-- `images` — необязательно; `groq` фото не поддерживает
-  (ответ `400`, `code: "VISION_UNSUPPORTED"`).
+- `provider` — необязательно, только `gemini` (по умолчанию).
+- `model` — необязательно, иначе модель по умолчанию.
+- `body` — в формате Gemini `generateContent`.
+- `images` — необязательно, фото страниц по порядку.
 
 Ответ — тело апстрима с полями `provider_used` и `model_used`
 (и заголовок `X-Provider-Used`). CORS разрешён (`*`).
 
-Ошибки с подсказкой, на что переключиться (`alternatives` — провайдеры
-с настроенными ключами, кроме текущего):
+Ошибки:
 
 | Статус | `code` | Когда |
 |---|---|---|
-| `429` | `RATE_LIMIT` | у провайдера закончились лимиты (сохраняются `error` апстрима и `Retry-After`) |
-| `503` | `PROVIDER_NOT_CONFIGURED` | для провайдера не задан ключ |
-| `400` | `VISION_UNSUPPORTED` | фото отправлены текстовому провайдеру |
-| `400` | `UNKNOWN_PROVIDER` | неизвестный `provider` |
+| `429` | `RATE_LIMIT` | у Gemini закончились лимиты (сохраняются `error` апстрима и `Retry-After`) |
+| `503` | `PROVIDER_NOT_CONFIGURED` | не задан `GEMINI_API_KEY` или запрошен другой `provider` (старые версии приложения) |
 
 ```json
 {
@@ -84,6 +73,6 @@ flutter build apk --release \
   "code": "RATE_LIMIT",
   "provider_used": "gemini",
   "retry_after": "31",
-  "alternatives": ["groq"]
+  "alternatives": []
 }
 ```

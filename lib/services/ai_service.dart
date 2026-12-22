@@ -2,7 +2,6 @@ import '../models.dart';
 import '../storage.dart';
 import 'file_parser.dart';
 import 'gemini.dart';
-import 'openai.dart';
 import 'proxy_service.dart';
 
 /// Единая точка входа для разбора лекции.
@@ -58,42 +57,6 @@ class AiService {
           images: images,
           googleSearch: googleSearch,
         );
-      case AiProvider.groq:
-        return OpenAiService.analyze(
-          provider: settings.provider,
-          apiKey: apiKey,
-          baseUrl: SettingsStore.effectiveBaseUrl(settings),
-          model: model,
-          lectureText: lectureText,
-          sourceName: sourceName,
-          quizCount: quizCount,
-          style: settings.explainStyle,
-          images: images,
-        );
     }
-  }
-
-  /// Провайдеры, на которые можно переключиться после ошибки [e]
-  /// (лимит / недоступность): предложенные воркером, а также те,
-  /// для которых есть свой или встроенный ключ.
-  static List<AiProvider> alternativesFor(
-      AppSettings settings, GeminiException e) {
-    final current = settings.provider;
-    final viaProxy = SettingsStore.useProxy(settings);
-    final fromServer = {
-      for (final id in e.alternatives) AiProvider.fromId(id),
-    };
-    return [
-      for (final p in AiProvider.values)
-        if (p != current &&
-            (fromServer.contains(p) ||
-                settings.apiKeyFor(p).trim().isNotEmpty ||
-                // Без своего ключа повтор снова пойдёт через прокси, поэтому
-                // встроенный ключ учитываем, только если прокси не используется.
-                (!viaProxy &&
-                    (SettingsStore.builtInKeyFor(p).isNotEmpty ||
-                        SettingsStore.proxyUrl.trim().isNotEmpty))))
-          p,
-    ];
   }
 }

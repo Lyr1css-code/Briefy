@@ -7,9 +7,7 @@ import '../services/ai_service.dart';
 import '../services/file_parser.dart';
 import '../services/gemini.dart';
 import '../storage.dart';
-import '../widgets/provider_dialogs.dart';
 import 'cards_screen.dart';
-import 'settings_screen.dart';
 
 class UploadScreen extends StatefulWidget {
   final AppSettings settings;
@@ -203,51 +201,7 @@ class _UploadScreenState extends State<UploadScreen> {
     });
   }
 
-  Future<void> _openSettings() async {
-    await Navigator.of(context).push(MaterialPageRoute(
-        builder: (_) =>
-            SettingsScreen(settings: _settings, onChanged: _reloadSettings)));
-    await _reloadSettings();
-  }
-
-  Future<void> _switchProvider(AiProvider p) async {
-    final s = _settings.copyWith(provider: p);
-    await SettingsStore().save(s);
-    if (!mounted) return;
-    setState(() => _settings = s);
-    ScaffoldMessenger.of(context)
-        .showSnackBar(SnackBar(content: Text('Активная ИИ: ${p.label}')));
-  }
-
-  /// Обрабатывает выбор в диалоге смены ИИ.
-  /// Возвращает true, если провайдер сменён и запрос нужно повторить.
-  Future<bool> _applyChoice(ProviderChoice? choice) async {
-    switch (choice) {
-      case SwitchToProvider(:final provider):
-        await _switchProvider(provider);
-        return mounted;
-      case OpenAiSettings():
-        await _openSettings();
-        return false;
-      case null:
-        return false;
-    }
-  }
-
   Future<void> _analyze() async {
-    // Фото + текстовая модель — мягко предлагаем Vision-модель.
-    if (_hasPhotos && !_settings.provider.vision) {
-      final choice = await showVisionRequiredDialog(
-        context,
-        current: _settings.provider,
-        alternatives: [
-          for (final p in AiProvider.values)
-            if (p.vision && SettingsStore.canUse(_settings, p)) p,
-        ],
-      );
-      if (!await _applyChoice(choice) || !_settings.provider.vision) return;
-    }
-
     final apiKey = SettingsStore.effectiveKey(_settings);
     // Запрос может идти без ключа, если настроен прокси-воркер
     // (DEFAULT_PROXY_URL) — AiService сам выберет ProxyService.
@@ -262,7 +216,6 @@ class _UploadScreenState extends State<UploadScreen> {
       _status = _statusSteps.first;
     });
     _startStatusRotation();
-    GeminiException? switchable;
     try {
       final result = await AiService.analyze(
         settings: _settings,
@@ -285,7 +238,6 @@ class _UploadScreenState extends State<UploadScreen> {
       await Navigator.of(context).pushReplacement(MaterialPageRoute(
           builder: (_) => CardsScreen(lecture: saved, settings: _settings)));
     } on GeminiException catch (e) {
-      if (e.isRateLimit || e.isUnavailable) switchable = e;
       setState(() {
         _error = e.message;
         _status = '';
@@ -299,19 +251,6 @@ class _UploadScreenState extends State<UploadScreen> {
       _stopStatusRotation();
       if (mounted) setState(() => _loading = false);
     }
-
-    // HTTP 429 / RATE_LIMIT: предлагаем другую ИИ и повторяем запрос.
-    if (switchable == null || !mounted) return;
-    final alternatives = AiService.alternativesFor(_settings, switchable);
-    final choice = await showProviderSwitchDialog(
-      context,
-      current: _settings.provider,
-      alternatives: alternatives,
-      details: switchable.message,
-      unavailable: switchable.isUnavailable,
-      needsVision: _hasPhotos,
-    );
-    if (await _applyChoice(choice)) await _analyze();
   }
 
   String _fmtSize(int? bytes) {
@@ -602,31 +541,29 @@ class _UploadScreenState extends State<UploadScreen> {
           ),
           const SizedBox(height: 20),
           // --- Сверка фактов с интернетом (только Gemini) ---
-          if (_settings.provider == AiProvider.gemini)
-            Card(
-              child: SwitchListTile(
-                value: _googleSearch,
-                onChanged: _loading
-                    ? null
-                    : (v) {
-                        setState(() {
-                          _googleSearch = v;
-                          _settings = _settings.copyWith(googleSearch: v);
-                        });
-                        unawaited(SettingsStore().save(_settings));
-                      },
-                secondary: Icon(Icons.travel_explore_outlined,
-                    color: theme.colorScheme.primary),
-                title: const Text('Сверять факты с интернетом '
-                    '(Google Search)'),
-                subtitle: const Text(
-                    'Gemini проверит термины, даты и формулы через поиск. '
-                    'Если лимит не позволяет — повторит без сверки.'),
-                contentPadding: const EdgeInsets.symmetric(horizontal: 16),
-              ),
+          Card(
+            child: SwitchListTile(
+              value: _googleSearch,
+              onChanged: _loading
+                  ? null
+                  : (v) {
+                      setState(() {
+                        _googleSearch = v;
+                        _settings = _settings.copyWith(googleSearch: v);
+                      });
+                      unawaited(SettingsStore().save(_settings));
+                    },
+              secondary: Icon(Icons.travel_explore_outlined,
+                  color: theme.colorScheme.primary),
+              title: const Text('Сверять факты с интернетом '
+                  '(Google Search)'),
+              subtitle: const Text(
+                  'Gemini проверит термины, даты и формулы через поиск. '
+                  'Если лимит не позволяет — повторит без сверки.'),
+              contentPadding: const EdgeInsets.symmetric(horizontal: 16),
             ),
-          if (_settings.provider == AiProvider.gemini)
-            const SizedBox(height: 20),
+          ),
+          const SizedBox(height: 20),
           // --- Выбор числа вопросов ---
           Card(
             child: Padding(

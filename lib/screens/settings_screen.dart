@@ -23,7 +23,6 @@ class _SettingsScreenState extends State<SettingsScreen> {
   final _store = SettingsStore();
   late final TextEditingController _keyController;
   late final TextEditingController _modelController;
-  late final TextEditingController _baseUrlController;
   late bool _obscureKey;
   bool _saving = false;
   late final Future<PackageInfo?> _pkgInfo;
@@ -37,7 +36,6 @@ class _SettingsScreenState extends State<SettingsScreen> {
     _pkgInfo = kIsWeb ? Future.value(null) : PackageInfo.fromPlatform();
     _keyController = TextEditingController(text: _s.apiKey);
     _modelController = TextEditingController(text: _s.model);
-    _baseUrlController = TextEditingController(text: _s.baseUrl);
     _obscureKey = true;
   }
 
@@ -45,7 +43,6 @@ class _SettingsScreenState extends State<SettingsScreen> {
   void dispose() {
     _keyController.dispose();
     _modelController.dispose();
-    _baseUrlController.dispose();
     super.dispose();
   }
 
@@ -63,7 +60,6 @@ class _SettingsScreenState extends State<SettingsScreen> {
     await _persist(_s.withProviderConfig(
       _s.provider,
       apiKey: _keyController.text.trim(),
-      baseUrl: _baseUrlController.text.trim(),
       model: _modelController.text.trim(),
     ));
     if (mounted) {
@@ -100,31 +96,13 @@ class _SettingsScreenState extends State<SettingsScreen> {
     }
   }
 
-  /// Смена активной ИИ: поля ключа/модели/Base URL — свои у каждой.
-  Future<void> _selectProvider(AiProvider p) async {
-    if (p == _s.provider) return;
-    await _persist(_s.copyWith(provider: p));
-    _keyController.text = _s.apiKeyFor(p);
-    _modelController.text = _s.modelFor(p);
-    _baseUrlController.text = _s.baseUrlFor(p);
-  }
-
-  String get _modelHint => switch (_s.provider) {
-        AiProvider.gemini => 'Например: gemini-2.5-flash, '
-            'gemini-2.5-flash-lite, gemini-2.0-flash',
-        AiProvider.groq => 'Например: llama-3.3-70b-versatile, '
-            'llama-3.1-8b-instant',
-      };
-
-  String get _keyHint => switch (_s.provider) {
-        AiProvider.gemini => 'AIza...',
-        AiProvider.groq => 'gsk_...',
-      };
+  static const _modelHint = 'Например: gemini-2.5-flash, '
+      'gemini-2.5-flash-lite, gemini-2.0-flash';
+  static const _keyHint = 'AIza...';
 
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    final isGemini = _s.provider == AiProvider.gemini;
 
     return Scaffold(
       appBar: AppBar(title: const Text('Настройки')),
@@ -136,36 +114,20 @@ class _SettingsScreenState extends State<SettingsScreen> {
           const _SectionTitle('ИИ-модель'),
           const SizedBox(height: 8),
           Card(
-            child: RadioGroup<AiProvider>(
-              groupValue: _s.provider,
-              onChanged: (v) {
-                if (v != null) _selectProvider(v);
-              },
-              child: Column(
+            child: ListTile(
+              title: Wrap(
+                spacing: 8,
+                runSpacing: 4,
+                crossAxisAlignment: WrapCrossAlignment.center,
                 children: [
-                  for (final p in AiProvider.values)
-                    RadioListTile<AiProvider>(
-                      key: ValueKey('provider-${p.id}'),
-                      value: p,
-                      title: Wrap(
-                        spacing: 8,
-                        runSpacing: 4,
-                        crossAxisAlignment: WrapCrossAlignment.center,
-                        children: [Text(p.label), CapabilityBadge(p)],
-                      ),
-                      subtitle: Text(p.description,
-                          style: theme.textTheme.bodySmall
-                              ?.copyWith(color: theme.hintColor)),
-                    ),
+                  Text(_s.provider.label),
+                  CapabilityBadge(_s.provider)
                 ],
               ),
+              subtitle: Text(_s.provider.description,
+                  style: theme.textTheme.bodySmall
+                      ?.copyWith(color: theme.hintColor)),
             ),
-          ),
-          const SizedBox(height: 8),
-          Text(
-            'Если лимиты выбранной ИИ закончатся, Briefy предложит '
-            'переключиться на другую и повторит запрос.',
-            style: theme.textTheme.bodySmall?.copyWith(color: theme.hintColor),
           ),
           const SizedBox(height: 20),
 
@@ -251,10 +213,10 @@ class _SettingsScreenState extends State<SettingsScreen> {
                 children: [
                   TextField(
                     controller: _modelController,
-                    decoration: InputDecoration(
+                    decoration: const InputDecoration(
                       labelText: 'Название модели',
                       hintText: _modelHint,
-                      border: const OutlineInputBorder(),
+                      border: OutlineInputBorder(),
                     ),
                   ),
                   const SizedBox(height: 10),
@@ -269,40 +231,6 @@ class _SettingsScreenState extends State<SettingsScreen> {
             ),
           ),
           const SizedBox(height: 20),
-
-          // ---------- Base URL (только OpenAI-совместимый) ----------
-          if (!isGemini) ...[
-            const _SectionTitle('Base URL'),
-            const SizedBox(height: 8),
-            Card(
-              child: Padding(
-                padding: const EdgeInsets.all(16),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    TextField(
-                      controller: _baseUrlController,
-                      keyboardType: TextInputType.url,
-                      decoration: InputDecoration(
-                        labelText: 'Base URL',
-                        hintText: _s.provider.defaultBaseUrl,
-                        border: const OutlineInputBorder(),
-                      ),
-                    ),
-                    const SizedBox(height: 10),
-                    Text(
-                      'Если оставить пустым — '
-                      '${SettingsStore.defaultBaseUrlFor(_s.provider)}. '
-                      'Применяется только вместе со своим ключом.',
-                      style: theme.textTheme.bodySmall
-                          ?.copyWith(color: theme.hintColor),
-                    ),
-                  ],
-                ),
-              ),
-            ),
-            const SizedBox(height: 20),
-          ],
 
           FilledButton(
             onPressed: _saving ? null : _saveTextFields,

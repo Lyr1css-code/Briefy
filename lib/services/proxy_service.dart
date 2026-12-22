@@ -8,11 +8,10 @@ import '../storage.dart';
 import 'file_parser.dart';
 import 'gemini.dart';
 import 'net_errors.dart';
-import 'openai.dart';
 import 'prompt.dart';
 
 /// Запрос к ИИ через прокси-воркер (Cloudflare Worker).
-/// Воркер подставляет серверный ключ и проксирует в Gemini/Groq.
+/// Воркер подставляет серверный ключ и проксирует в Gemini.
 class ProxyService {
   static Future<LectureResult> analyze({
     required AppSettings settings,
@@ -36,9 +35,8 @@ class ProxyService {
     }
 
     final provider = settings.provider;
-    final isGemini = provider.isGeminiFormat;
     // Свою модель отправляем явно; иначе модель выбирает воркер
-    // (GEMINI_MODEL / GROQ_MODEL или встроенная).
+    // (GEMINI_MODEL или встроенная).
     final defaultModel = SettingsStore.defaultModelFor(provider);
     final String? model = settings.model.trim().isNotEmpty
         ? settings.model.trim()
@@ -49,43 +47,31 @@ class ProxyService {
       quizCount: quizCount,
       style: settings.explainStyle,
       imageSource: hasImage,
-      grounding: isGemini && googleSearch,
+      grounding: googleSearch,
     );
 
-    // Собираем «upstream»-тело запроса в формате провайдера.
-    final Map<String, dynamic> upstreamBody;
-    if (isGemini) {
-      // Сами изображения воркер добавит в parts из поля `images`
-      // (с текстовыми метками «Страница i из N»).
-      upstreamBody = {
-        'contents': [
-          {
-            'role': 'user',
-            'parts': [
-              {'text': prompt},
-            ]
-          }
-        ],
-        'generationConfig': {
-          'responseMimeType': 'application/json',
-          'temperature': 0.7,
-          'maxOutputTokens': 8192,
-        },
-      };
-      if (googleSearch) {
-        upstreamBody['tools'] = [
-          {'google_search': <String, dynamic>{}}
-        ];
-      }
-    } else {
-      upstreamBody = {
-        'model': model ?? provider.defaultModel,
-        'messages': [
-          {'role': 'user', 'content': prompt}
-        ],
+    // «Upstream»-тело запроса в формате Gemini generateContent.
+    // Сами изображения воркер добавит в parts из поля `images`
+    // (с текстовыми метками «Страница i из N»).
+    final Map<String, dynamic> upstreamBody = {
+      'contents': [
+        {
+          'role': 'user',
+          'parts': [
+            {'text': prompt},
+          ]
+        }
+      ],
+      'generationConfig': {
+        'responseMimeType': 'application/json',
         'temperature': 0.7,
-        'response_format': {'type': 'json_object'},
-      };
+        'maxOutputTokens': 8192,
+      },
+    };
+    if (googleSearch) {
+      upstreamBody['tools'] = [
+        {'google_search': <String, dynamic>{}}
+      ];
     }
 
     final uri = Uri.parse('${proxy.replaceAll(RegExp(r'/+$'), '')}/');
@@ -136,7 +122,6 @@ class ProxyService {
       // Если ключ/тариф Gemini не поддерживает Google Search (400/429),
       // делаем один повтор без tools, чтобы разбор не падал.
       if (resp.statusCode != 200 &&
-          isGemini &&
           currentUpstream.containsKey('tools') &&
           (resp.statusCode == 400 || resp.statusCode == 429)) {
         currentUpstream = Map.of(currentUpstream)..remove('tools');
@@ -158,7 +143,7 @@ class ProxyService {
     if (resp.statusCode != 200) {
       if (resp.statusCode == 429 ||
           code == 'RATE_LIMIT' ||
-          (isGemini && resp.body.contains('RESOURCE_EXHAUSTED'))) {
+          resp.body.contains('RESOURCE_EXHAUSTED')) {
         throw GeminiService.rateLimitMessage(
             statusCode: resp.statusCode,
             body: resp.body,
@@ -173,12 +158,6 @@ class ProxyService {
             isUnavailable: true,
             alternatives: alternatives);
       }
-      if (code == 'VISION_UNSUPPORTED') {
-        throw GeminiException(
-            '${provider.label} не умеет распознавать фото. Выберите в '
-            'настройках модель с пометкой «Фото + Текст».',
-            alternatives: alternatives);
-      }
       String detail = '';
       final err = data?['error'];
       detail = err is Map
@@ -190,9 +169,7 @@ class ProxyService {
 
     // Ответ воркера — «сырой» ответ апстрим-API + provider_used/model_used.
     final raw = resp.body;
-    final result = isGemini
-        ? GeminiService.parseResponseBody(raw)
-        : OpenAiService.parseResponseBody(raw);
+    final result = GeminiService.parseResponseBody(raw);
     return result.withProvider(
       data?['provider_used']?.toString() ??
           resp.headers['x-provider-used'] ??
