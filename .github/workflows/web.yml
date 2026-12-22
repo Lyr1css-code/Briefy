@@ -27,7 +27,7 @@ jobs:
       # GITHUB_TOKEN) в публичную web-сборку НЕ зашиваются.
       - run: >
           flutter build web --release
-          --base-href "/lecture-tutor/"
+          --base-href "/Briefy/"
           --dart-define=DEFAULT_PROXY_URL=${{ vars.DEFAULT_PROXY_URL }}
           --dart-define=DEFAULT_PROVIDER=${{ secrets.DEFAULT_PROVIDER }}
           --dart-define=DEFAULT_BASE_URL=${{ secrets.DEFAULT_BASE_URL }}
