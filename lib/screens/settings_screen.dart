@@ -2,6 +2,7 @@ import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/services.dart' show Clipboard, ClipboardData;
 import 'package:material_ui/material_ui.dart';
 import 'package:package_info_plus/package_info_plus.dart';
+import 'package:url_launcher/url_launcher.dart';
 
 import '../services/update_flow.dart';
 import '../storage.dart';
@@ -462,22 +463,22 @@ class _SettingsScreenState extends State<SettingsScreen> {
                   title: const Text('Поддержать проект'),
                   subtitle: const Text(
                       'Briefy бесплатный. Если приложение помогает в учёбе '
-                      '— можно поддержать развитие\n'
-                      'https://pay.cloudtips.ru/p/425e1fd8'),
-                  isThreeLine: true,
-                  trailing: IconButton(
-                    tooltip: 'Скопировать ссылку',
-                    icon: const Icon(Icons.copy_outlined, size: 20),
-                    onPressed: () async {
-                      await Clipboard.setData(const ClipboardData(
-                          text: 'https://pay.cloudtips.ru/p/425e1fd8'));
-                      if (context.mounted) {
-                        ScaffoldMessenger.of(context).showSnackBar(
-                            const SnackBar(
-                                content: Text('Ссылка скопирована')));
-                      }
-                    },
+                      '— можно поддержать развитие'),
+                  trailing: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      IconButton(
+                        tooltip: 'Скопировать ссылку',
+                        icon: const Icon(Icons.copy_outlined, size: 18),
+                        onPressed: () => _copyDonateLink(context),
+                      ),
+                      FilledButton.tonal(
+                        onPressed: () => _openDonateLink(context),
+                        child: const Text('Поддержать'),
+                      ),
+                    ],
                   ),
+                  onTap: () => _openDonateLink(context),
                 ),
               ],
             ),
@@ -486,6 +487,31 @@ class _SettingsScreenState extends State<SettingsScreen> {
         ],
       )),
     );
+  }
+}
+
+const _donateUrl = 'https://pay.cloudtips.ru/p/425e1fd8';
+
+Future<void> _openDonateLink(BuildContext context) async {
+  var opened = false;
+  try {
+    opened = await launchUrl(Uri.parse(_donateUrl),
+        mode: LaunchMode.externalApplication);
+  } catch (_) {
+    opened = false;
+  }
+  if (!opened && context.mounted) {
+    await _copyDonateLink(context,
+        message: 'Не удалось открыть браузер — ссылка скопирована');
+  }
+}
+
+Future<void> _copyDonateLink(BuildContext context,
+    {String message = 'Ссылка скопирована'}) async {
+  await Clipboard.setData(const ClipboardData(text: _donateUrl));
+  if (context.mounted) {
+    ScaffoldMessenger.of(context)
+        .showSnackBar(SnackBar(content: Text(message)));
   }
 }
 
