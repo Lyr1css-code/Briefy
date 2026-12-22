@@ -457,28 +457,61 @@ class _SettingsScreenState extends State<SettingsScreen> {
                   ),
                 ],
                 const Divider(height: 1),
-                ListTile(
-                  leading: Icon(Icons.favorite_outline,
-                      color: theme.colorScheme.primary),
-                  title: const Text('Поддержать проект'),
-                  subtitle: const Text(
-                      'Briefy бесплатный. Если приложение помогает в учёбе '
-                      '— можно поддержать развитие'),
-                  trailing: Row(
-                    mainAxisSize: MainAxisSize.min,
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(16, 12, 16, 12),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
-                      IconButton(
-                        tooltip: 'Скопировать ссылку',
-                        icon: const Icon(Icons.copy_outlined, size: 18),
-                        onPressed: () => _copyDonateLink(context),
+                      Row(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Icon(Icons.favorite_outline,
+                              color: theme.colorScheme.primary),
+                          const SizedBox(width: 16),
+                          Expanded(
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Text('Поддержать проект',
+                                    style: theme.textTheme.titleMedium),
+                                const SizedBox(height: 2),
+                                Text(
+                                  'Briefy бесплатный. Если приложение помогает '
+                                  'в учёбе — можно поддержать развитие',
+                                  style: theme.textTheme.bodyMedium?.copyWith(
+                                      color:
+                                          theme.colorScheme.onSurfaceVariant),
+                                ),
+                              ],
+                            ),
+                          ),
+                        ],
                       ),
-                      FilledButton.tonal(
-                        onPressed: () => _openDonateLink(context),
-                        child: const Text('Поддержать'),
+                      const SizedBox(height: 12),
+                      Row(
+                        children: [
+                          Expanded(
+                            child: FilledButton.tonalIcon(
+                              onPressed: () => _openDonateLink(context),
+                              icon: const Icon(Icons.open_in_new, size: 18),
+                              label: const Text(
+                                'Поддержать',
+                                maxLines: 1,
+                                softWrap: false,
+                                overflow: TextOverflow.ellipsis,
+                              ),
+                            ),
+                          ),
+                          const SizedBox(width: 8),
+                          IconButton(
+                            tooltip: 'Скопировать ссылку',
+                            icon: const Icon(Icons.copy_outlined, size: 20),
+                            onPressed: () => _copyDonateLink(context),
+                          ),
+                        ],
                       ),
                     ],
                   ),
-                  onTap: () => _openDonateLink(context),
                 ),
               ],
             ),
