@@ -14,6 +14,16 @@ class ReleaseNote {
 
 const List<ReleaseNote> changelog = [
   ReleaseNote(
+    version: '1.3.2',
+    title: 'Только Gemini',
+    bullets: [
+      'Groq убран — Briefy работает только с Google Gemini, '
+          'который понимает и текст, и фото конспектов.',
+      'Если в настройках был выбран Groq, приложение автоматически '
+          'переключится на Gemini и удалит старые ключи.',
+    ],
+  ),
+  ReleaseNote(
     version: '1.3.1',
     title: 'Кнопка «Поддержать»',
     bullets: [
