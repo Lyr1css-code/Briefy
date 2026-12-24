@@ -1,11 +1,11 @@
 {
-    "name": "Briefy",
-    "short_name": "Briefy",
+    "name": "Konsvy",
+    "short_name": "Konsvy",
     "start_url": ".",
     "display": "standalone",
     "background_color": "#F6F7FC",
     "theme_color": "#6C5CE7",
-    "description": "Briefy — разбирает лекции в карточки теории и интерактивный тест.",
+    "description": "Konsvy — разбирает лекции в карточки теории и интерактивный тест.",
     "orientation": "portrait-primary",
     "prefer_related_applications": false,
     "icons": [

@@ -6,17 +6,17 @@ import 'storage.dart';
 
 void main() {
   WidgetsFlutterBinding.ensureInitialized();
-  runApp(const BriefyApp());
+  runApp(const KonsvyApp());
 }
 
-class BriefyApp extends StatefulWidget {
-  const BriefyApp({super.key});
+class KonsvyApp extends StatefulWidget {
+  const KonsvyApp({super.key});
 
   @override
-  State<BriefyApp> createState() => _BriefyAppState();
+  State<KonsvyApp> createState() => _KonsvyAppState();
 }
 
-class _BriefyAppState extends State<BriefyApp> {
+class _KonsvyAppState extends State<KonsvyApp> {
   final _settingsStore = SettingsStore();
   final _navKey = GlobalKey<NavigatorState>();
   late Future<AppSettings> _settingsFuture;
@@ -58,7 +58,7 @@ class _BriefyAppState extends State<BriefyApp> {
           FontScale.large => 1.15,
         };
         return MaterialApp(
-          title: 'Briefy',
+          title: 'Konsvy',
           navigatorKey: _navKey,
           debugShowCheckedModeBanner: false,
           themeMode: themeMode,

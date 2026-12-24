@@ -154,17 +154,22 @@ class ProxyService {
       }
       if (code == 'PROVIDER_NOT_CONFIGURED') {
         throw GeminiException(
-            '${provider.label} сейчас недоступен на сервере Briefy.',
+            '${provider.label} сейчас недоступен на сервере Konsvy.',
             isUnavailable: true,
             alternatives: alternatives);
       }
-      String detail = '';
       final err = data?['error'];
-      detail = err is Map
-          ? (err['message'] ?? '').toString()
-          : (err ?? data?['message'] ?? '').toString();
+      final detail = (err is Map
+              ? (err['message'] ?? err['status'] ?? '')
+              : (err ?? data?['message'] ?? ''))
+          .toString()
+          .trim();
+      if (detail.isNotEmpty) {
+        // Реальная причина от воркера или Gemini понятнее общего текста.
+        throw GeminiException(detail);
+      }
       throw GeminiException('Ошибка прокси-сервера (${resp.statusCode}). '
-          '${detail.isNotEmpty ? detail : 'Попробуйте позже.'}');
+          'Попробуйте позже.');
     }
 
     // Ответ воркера — «сырой» ответ апстрим-API + provider_used/model_used.
