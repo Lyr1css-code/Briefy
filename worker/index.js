@@ -17,7 +17,7 @@
  * Перегрузку и лимиты Gemini воркер сглаживает сам:
  *   - 503 / 429 / UNAVAILABLE / RESOURCE_EXHAUSTED — до 2 повторов с паузой;
  *   - долгий 429 (ждать > 10 с) — сразу переход на lite-модель;
- *   - после повторов — fallback на `gemini-2.5-flash-lite`;
+ *   - после повторов — fallback на `gemini-3.5-flash-lite`;
  *   - 400 / 401 / 403 / 404 не повторяются: это ошибка запроса, а не нагрузки.
  *
  * Ответ — тело апстрима с добавленными полями `provider_used` и
@@ -31,9 +31,9 @@
  */
 
 const PROVIDER = 'gemini';
-const DEFAULT_MODEL = 'gemini-2.5-flash';
+const DEFAULT_MODEL = 'gemini-3.5-flash';
 /** Запасная модель: дешевле и с более щедрыми лимитами. */
-const FALLBACK_MODEL = 'gemini-2.5-flash-lite';
+const FALLBACK_MODEL = 'gemini-3.5-flash-lite';
 const GEMINI_UPSTREAM =
   'https://generativelanguage.googleapis.com/v1beta/models';
 
