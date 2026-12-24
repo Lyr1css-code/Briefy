@@ -103,7 +103,7 @@ class _HomeScreenState extends State<HomeScreen> {
       length: 2,
       child: Scaffold(
           appBar: AppBar(
-            title: const Text('Briefy'),
+            title: const Text('Konsvy'),
             bottom: const TabBar(
               tabs: [
                 Tab(text: 'Папки'),
@@ -571,7 +571,7 @@ class _LecturesTab extends StatelessWidget {
               Icon(Icons.school_outlined,
                   size: 64, color: Theme.of(context).hintColor),
               const SizedBox(height: 16),
-              Text('Briefy',
+              Text('Konsvy',
                   style: Theme.of(context)
                       .textTheme
                       .headlineSmall

@@ -1,14 +1,28 @@
-# Памятка для агентов/разработчиков (Briefy -> Konsvy)
+# Памятка для агентов/разработчиков (Konsvy)
 
 AI-ассистент для учёбы: Flutter (web + Android APK) + Cloudflare Worker (`worker/index.js`) на базе Gemini API (Groq удалён).
 
-## Текущие задачи
+## Состояние проекта (v1.4.0)
 
-1. **Починить ошибки продакшена (HTTP 503 и «Gemini вернул ответ в неожиданном формате»):**
-   - В `worker/index.js`: добавить retry (до 2 повторов с паузой 1–2 с) при 503/429/UNAVAILABLE от Gemini API, fallback на `gemini-2.5-flash-lite`, проверку `candidates[0].content.parts[0].text` и возврат понятного JSON с реальной ошибкой.
-   - В Flutter (`lib/`): очищать markdown-обёртку ` ```json ... ``` ` перед `jsonDecode`, показывать реальную ошибку от воркера вместо общего «неожиданного формата», проверить отсутствие старых полей `groq`.
-2. **Переименовать проект с Briefy на Konsvy:**
-   - Обновить отображаемое имя в UI (`lib/`), `web/index.html`, `web/manifest.json`, `android:label` в `AndroidManifest.xml`, `README.md` и `--base-href "/Konsvy/"` в `.github/workflows/web.yml`.
+1. **Устойчивость продакшена** — сделано в `v1.4.0`:
+   - `worker/index.js` повторяет запрос при `503` / `429` / `UNAVAILABLE` /
+     `RESOURCE_EXHAUSTED` (до 2 повторов, пауза 1.5 с), при долгом `429`
+     (`Retry-After` > 10 с) сразу уходит на `gemini-2.5-flash-lite`,
+     а после повторов — фолбэк на lite-модель. `400/401/403/404` не повторяются.
+   - Пустой ответ модели (`candidates[0].content.parts[*].text` пуст)
+     возвращается как `502` + `code: "EMPTY_RESPONSE"` с `finish_reason` /
+     `block_reason`. Контракт `429` + `code: "RATE_LIMIT"` + `retry_after`
+     сохранён, API-ключ вырезается из текстов ошибок.
+   - Flutter (`lib/services/gemini.dart`, `proxy_service.dart`,
+     `file_parser.dart`) снимает markdown-обёртку ` ```json … ``` `,
+     склеивает все текстовые части ответа и показывает реальное сообщение
+     об ошибке вместо общего «неожиданного формата».
+2. **Ребрендинг Briefy → Konsvy** — сделано в `v1.4.0`
+   (UI, `web/`, `android:label`, README, `--base-href "/Konsvy/"`,
+   имена APK-ассетов релиза).
+
+Ручные шаги, которые остаются за человеком: задеплоить `worker/index.js`
+(`cd worker && wrangler deploy`) и переименовать репозиторий на GitHub в `Konsvy`.
 
 ## Жёсткие ограничения (НЕ нарушать)
 

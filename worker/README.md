@@ -1,6 +1,6 @@
-# Briefy AI Proxy (Cloudflare Worker)
+# Konsvy AI Proxy (Cloudflare Worker)
 
-Тонкий прокси, который позволяет приложению Briefy работать без
+Тонкий прокси, который позволяет приложению Konsvy работать без
 вшивания API-ключей в APK: ключи хранятся в секретах воркера.
 
 ## Деплой
@@ -20,6 +20,20 @@ wrangler secret put GEMINI_API_KEY
 
 Модель по умолчанию (`gemini-2.5-flash`) можно переопределить переменной
 `GEMINI_MODEL` (см. `wrangler.toml`).
+
+Имя воркера (`briefy-proxy`) намеренно не переименовывается: оно зашито
+в `DEFAULT_PROXY_URL` уже установленных приложений.
+
+## Повторы и фолбэк
+
+- `503` / `429` / `UNAVAILABLE` / `RESOURCE_EXHAUSTED` — до 2 повторов
+  с паузой 1.5 с;
+- долгий `429` (`Retry-After` > 10 с) — повторов нет, сразу переход
+  на `gemini-2.5-flash-lite`;
+- после повторов модель меняется на `gemini-2.5-flash-lite` (если
+  запрошена не она);
+- `400` / `401` / `403` / `404` не повторяются — это ошибки запроса;
+- API-ключ вырезается из любого текста ошибки перед отправкой клиенту.
 
 ## Использование в приложении
 
@@ -64,7 +78,10 @@ flutter build apk --release \
 
 | Статус | `code` | Когда |
 |---|---|---|
-| `429` | `RATE_LIMIT` | у Gemini закончились лимиты (сохраняются `error` апстрима и `Retry-After`) |
+| `429` | `RATE_LIMIT` | у Gemini закончились лимиты (сохраняются `error` апстрима и `retry_after`) |
+| `502` | `EMPTY_RESPONSE` | Gemini ответил без текста: в `error.message` и полях `finish_reason` / `block_reason` — реальная причина |
+| `502` | `UPSTREAM_ERROR` | сетевой сбой до Gemini после всех повторов |
+| `502` | `BAD_UPSTREAM_RESPONSE` | апстрим вернул не JSON |
 | `503` | `PROVIDER_NOT_CONFIGURED` | не задан `GEMINI_API_KEY` или запрошен другой `provider` (старые версии приложения) |
 
 ```json
@@ -72,7 +89,21 @@ flutter build apk --release \
   "error": { "message": "..." },
   "code": "RATE_LIMIT",
   "provider_used": "gemini",
-  "retry_after": "31",
+  "model_used": "gemini-2.5-flash",
+  "retry_after": 31,
   "alternatives": []
+}
+```
+
+Пустой ответ модели:
+
+```json
+{
+  "error": { "message": "…", "finishReason": "MAX_TOKENS", "blockReason": null },
+  "code": "EMPTY_RESPONSE",
+  "provider_used": "gemini",
+  "model_used": "gemini-2.5-flash-lite",
+  "finish_reason": "MAX_TOKENS",
+  "block_reason": null
 }
 ```

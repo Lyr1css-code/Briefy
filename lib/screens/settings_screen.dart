@@ -369,7 +369,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                             : '…';
                     return ListTile(
                       leading: const Icon(Icons.info_outline),
-                      title: const Text('Briefy'),
+                      title: const Text('Konsvy'),
                       subtitle: Text('Версия $v'),
                     );
                   },
@@ -404,7 +404,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                                     style: theme.textTheme.titleMedium),
                                 const SizedBox(height: 2),
                                 Text(
-                                  'Briefy бесплатный. Если приложение помогает '
+                                  'Konsvy бесплатный. Если приложение помогает '
                                   'в учёбе — можно поддержать развитие',
                                   style: theme.textTheme.bodyMedium?.copyWith(
                                       color:

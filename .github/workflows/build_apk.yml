@@ -51,19 +51,19 @@ jobs:
       - name: Rename APK
         run: |
           cp build/app/outputs/flutter-apk/app-release.apk \
-            "build/app/outputs/flutter-apk/Briefy-v${{ steps.version.outputs.version }}.apk"
+            "build/app/outputs/flutter-apk/Konsvy-v${{ steps.version.outputs.version }}.apk"
 
       - name: Upload APK artifact
         uses: actions/upload-artifact@v4
         with:
-          name: briefy-apk
-          path: build/app/outputs/flutter-apk/Briefy-v${{ steps.version.outputs.version }}.apk
+          name: konsvy-apk
+          path: build/app/outputs/flutter-apk/Konsvy-v${{ steps.version.outputs.version }}.apk
           retention-days: 30
 
       - name: Create GitHub Release
         uses: softprops/action-gh-release@v2
         with:
           tag_name: ${{ steps.version.outputs.tag }}
-          name: Briefy ${{ steps.version.outputs.tag }}
-          files: build/app/outputs/flutter-apk/Briefy-v${{ steps.version.outputs.version }}.apk
+          name: Konsvy ${{ steps.version.outputs.tag }}
+          files: build/app/outputs/flutter-apk/Konsvy-v${{ steps.version.outputs.version }}.apk
           generate_release_notes: true

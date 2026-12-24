@@ -241,10 +241,11 @@ class FileParser {
 /// Разбор ответа Gemini: снимает markdown-ограждения ```json ... ```.
 String cleanJsonResponse(String raw) {
   var s = raw.trim();
-  final fence = RegExp(r'^```(?:json)?\s*', caseSensitive: false);
-  final endFence = RegExp(r'\s*```\s*$');
-  s = s.replaceFirst(fence, '');
-  s = s.replaceFirst(endFence, '');
+  // Забор может стоять отдельными строками (в т.ч. с языком: ```JSON)
+  // или слипаться с JSON: ```json{...}```.
+  s = s.replaceAll(
+      RegExp(r'^[ \t]*```[A-Za-z0-9_-]*[ \t]*$', multiLine: true), '');
+  s = s.replaceFirst(RegExp(r'^```[A-Za-z0-9_-]*[ \t]*'), '');
   // Иногда модель добавляет текст до/после JSON — ищем первый { и последний }.
   final start = s.indexOf('{');
   final end = s.lastIndexOf('}');

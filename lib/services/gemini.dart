@@ -162,24 +162,24 @@ class GeminiService {
     final sources = <String>[];
     try {
       final data = jsonDecode(body) as Map<String, dynamic>;
+      // Ошибка сервера тоже приходит JSON-ом — показываем её текст как есть.
+      final apiError = data['error'];
+      if (apiError != null) {
+        throw GeminiException(_errorMessage(apiError));
+      }
       final candidates = (data['candidates'] as List?) ?? const [];
-      if (candidates.isEmpty) {
-        throw GeminiException(
-            'Gemini не вернул ответ. Попробуйте ещё раз или измените модель.');
+      final first = candidates.isEmpty ? null : candidates.first;
+      final candidate = first is Map ? first : null;
+      if (candidate != null) {
+        sources.addAll(_extractSources(candidate['groundingMetadata']));
       }
-      final first = candidates.first as Map;
-      sources.addAll(_extractSources(first['groundingMetadata']));
-      final parts = (first['content'] as Map?)?['parts'] as List?;
-      if (parts == null || parts.isEmpty) {
-        throw GeminiException('Пустой ответ от Gemini API.');
-      }
-      rawText = (parts.first as Map)['text']?.toString() ?? '';
-      // Если первый кандидат заблокирован — берём finishReason.
-      final finish = first['finishReason']?.toString();
+      rawText = _joinTextParts(candidate?['content']);
       if (rawText.trim().isEmpty) {
-        throw GeminiException(
-            'Gemini вернул пустой ответ (finishReason: $finish). '
-            'Возможно, текст слишком большой — попробуйте файл покороче.');
+        throw GeminiException(_emptyResponseMessage(
+          finishReason: candidate?['finishReason']?.toString(),
+          blockReason:
+              (data['promptFeedback'] as Map?)?['blockReason']?.toString(),
+        ));
       }
     } catch (e) {
       if (e is GeminiException) rethrow;
@@ -204,19 +204,97 @@ class GeminiService {
       }
     } catch (e) {
       if (e is GeminiException) rethrow;
-      throw GeminiException(
-          'Gemini вернул ответ в неожиданном формате. Попробуйте ещё раз.');
+      throw GeminiException('Gemini вернул ответ в неожиданном формате '
+          '(${_shortError(e)}). Попробуйте ещё раз.');
     }
     return result;
+  }
+
+  /// Текст ошибки из JSON-ответа: `{error: {message, status}}` или строка.
+  static String _errorMessage(Object apiError) {
+    String message = '';
+    String? status;
+    if (apiError is Map) {
+      message = (apiError['message'] ?? '').toString().trim();
+      status = apiError['status']?.toString();
+      if (message.isEmpty) {
+        message = (apiError['code']?.toString() ?? '').trim();
+      }
+    } else {
+      message = apiError.toString().trim();
+    }
+    if (message.isEmpty) message = 'Сервис вернул ошибку без описания.';
+    if (status != null && status.isNotEmpty && !message.contains(status)) {
+      message = '$message ($status)';
+    }
+    return message;
+  }
+
+  static String _shortError(Object e) {
+    final text = e is FormatException
+        ? (e.message.isEmpty ? 'некорректный JSON' : e.message)
+        : e.toString();
+    return text.length > 200 ? '${text.substring(0, 200)}…' : text;
+  }
+
+  /// Склеивает все непустые текстовые части ответа: модель иногда отдаёт
+  /// JSON несколькими частями (или добавляет пустые перед ним).
+  static String _joinTextParts(Object? content) {
+    if (content is! Map) return '';
+    final parts = content['parts'];
+    if (parts is! List) return '';
+    final buffer = StringBuffer();
+    for (final part in parts) {
+      if (part is! Map) continue;
+      final text = part['text'];
+      if (text is String && text.trim().isNotEmpty) buffer.write(text);
+    }
+    return buffer.toString().trim();
+  }
+
+  /// Понятное сообщение, когда модель ответила без текста.
+  static String _emptyResponseMessage({
+    String? finishReason,
+    String? blockReason,
+  }) {
+    if (blockReason != null && blockReason.isNotEmpty) {
+      return 'Gemini заблокировал запрос (blockReason: $blockReason). '
+          'Попробуйте другой текст или отключите сверку фактов.';
+    }
+    switch (finishReason) {
+      case 'MAX_TOKENS':
+        return 'Ответ Gemini обрезан по лимиту токенов '
+            '(finishReason: MAX_TOKENS) — попробуйте файл покороче '
+            'или меньше вопросов.';
+      case 'SAFETY':
+      case 'PROHIBITED_CONTENT':
+        return 'Gemini заблокировал ответ фильтром безопасности '
+            '(finishReason: $finishReason). Попробуйте другой текст.';
+      case 'RECITATION':
+        return 'Gemini отказался отвечать из-за возможного копирования '
+            '(finishReason: RECITATION). Попробуйте переформулировать текст.';
+    }
+    if (finishReason != null && finishReason.isNotEmpty) {
+      return 'Gemini вернул пустой ответ (finishReason: $finishReason). '
+          'Попробуйте ещё раз или выберите другую модель.';
+    }
+    return 'Gemini не вернул текст ответа. Попробуйте ещё раз '
+        'или измените модель.';
   }
 
   static GeminiException _apiError(http.Response resp) {
     String detail = '';
     try {
-      final data = jsonDecode(resp.body) as Map<String, dynamic>;
-      final err = data['error'] as Map<String, dynamic>?;
-      detail = (err?['message'] ?? '').toString();
-    } catch (_) {}
+      final data = jsonDecode(resp.body);
+      if (data is Map && data['error'] != null) {
+        detail = _errorMessage(data['error']);
+      } else if (data is Map) {
+        detail = (data['message'] ?? '').toString().trim();
+      }
+    } catch (_) {
+      detail = resp.body.trim();
+    }
+    if (detail.length > 300) detail = '${detail.substring(0, 300)}…';
     switch (resp.statusCode) {
       case 400:
         return GeminiException(
@@ -229,9 +307,8 @@ class GeminiService {
             'Неверный или заблокированный API-ключ. Проверьте ключ в '
             'настройках.');
       case 404:
-        return GeminiException(
-            'Модель "$detail" не найдена. Проверьте название модели '
-            'в настройках.');
+        return GeminiException('Модель не найдена (404). '
+            '${detail.isNotEmpty ? detail : 'Проверьте название модели.'}');
       case 429:
         return rateLimitMessage(
             statusCode: resp.statusCode,
