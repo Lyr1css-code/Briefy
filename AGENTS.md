@@ -2,7 +2,7 @@
 
 AI-ассистент для учёбы: Flutter (web + Android APK) + Cloudflare Worker (`worker/index.js`) на базе Gemini API (Groq удалён).
 
-## Состояние проекта (v1.4.0)
+## Состояние проекта (v1.4.x)
 
 1. **Устойчивость продакшена** — сделано в `v1.4.0`:
    - `worker/index.js` повторяет запрос при `503` / `429` / `UNAVAILABLE` /

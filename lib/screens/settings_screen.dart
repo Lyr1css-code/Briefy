@@ -451,7 +451,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
   }
 }
 
-const _donateUrl = 'https://pay.cloudtips.ru/p/425e1fd8';
+const _donateUrl = 'https://pay.cloudtips.ru/p/1e09f262';
 
 Future<void> _openDonateLink(BuildContext context) async {
   var opened = false;
