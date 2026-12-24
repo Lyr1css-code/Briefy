@@ -14,6 +14,14 @@ class ReleaseNote {
 
 const List<ReleaseNote> changelog = [
   ReleaseNote(
+    version: '1.4.1',
+    title: 'Новая ссылка поддержки',
+    bullets: [
+      'Обновлена ссылка на CloudTips: кнопка «Поддержать» в Настройках '
+          'и копирование ссылки ведут на актуальную страницу.',
+    ],
+  ),
+  ReleaseNote(
     version: '1.4.0',
     title: 'Привет, Konsvy',
     bullets: [
